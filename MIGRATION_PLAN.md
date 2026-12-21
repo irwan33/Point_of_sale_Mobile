@@ -143,13 +143,29 @@ Jebakan yang sudah teridentifikasi:
    - Beranda, Kasir (termasuk popup pembayaran), Pesanan, dan Dapur;
    - lalu Produk, Meja, Laporan, dan Pengaturan;
    - Finance, Inventory, Tagihan, dan Website terakhir.
-2. **Peran:** semua peran (Pemilik, Manajer, Kasir, Dapur), atau hanya Kasir dan Dapur untuk perangkat toko?
-3. **Login:** cukup "slug toko + pilih staf + PIN" seperti `/login` web, atau login email pemilik juga dibawa? Pendaftaran usaha baru (dengan CAPTCHA) diusulkan tetap di web.
-4. **applicationId dan bundle ID:** usulan `com.ubykasir.pos` untuk keduanya, dengan nama aplikasi "UbyKasir". Mohon konfirmasi.
+2. **Peran:** semua peran (Pemilik, Manajer, Kasir, Dapur), atau hanya Kasir dan Dapur untuk perangkat toko? semua peran
+3. **Login:** cukup "slug toko + pilih staf + PIN" seperti `/login` web, atau login email pemilik juga dibawa? Pendaftaran usaha baru (dengan CAPTCHA) diusulkan tetap di web. ya
+4. **applicationId dan bundle ID:** usulan `com.ubykasir.pos` untuk keduanya, dengan nama aplikasi "UbyKasir". Mohon konfirmasi. com.ubykasir.pos
 5. **Signing:** keystore Android baru dibuat oleh siapa dan disimpan di mana (di luar repo)? Untuk iOS: Apple Developer Team ID.
-6. **Cetak struk:** cukup dialog print sistem (padanan `window.print()`), atau cetak langsung ESC/POS ke printer thermal Bluetooth? Yang kedua adalah fitur baru, karena web belum mengirim perintah cetak.
-7. **Pairing Bluetooth dan ekspor PDF/Excel laporan:** ikut dibawa (platform-specific) atau tetap di web?
+6. **Cetak struk:** cukup dialog print sistem (padanan `window.print()`), atau cetak langsung ESC/POS ke printer thermal Bluetooth? Yang kedua adalah fitur baru, karena web belum mengirim perintah cetak. cetak langsung ESC/POS ke printer thermal Bluetooth
+7. **Pairing Bluetooth dan ekspor PDF/Excel laporan:** ikut dibawa (platform-specific) atau tetap di web? ya dibawa
 8. **Pemesanan pelanggan** (`/order`, QR menu `/m/[token]`) dan panel admin: diusulkan **tidak** termasuk (tetap web).
-9. **Server:** base URL produksi `https://<slug>.ubykasir.com/api/v1`. Perlukah pilihan server lokal untuk pengembangan (emulator ke `10.0.2.2:4000` dengan header `x-tenant-slug`)?
-10. **Xcode:** perlu dipasang di Mac ini agar target iOS bisa di-build dan dites.
-11. **Remote git:** repo baru ini perlu di-push ke mana (misalnya GitHub, repo baru)?
+9. **Server:** base URL produksi `https://<slug>.ubykasir.com/api/v1`. Perlukah pilihan server lokal untuk pengembangan (emulator ke `10.0.2.2:4000` dengan header `x-tenant-slug`)? tidak
+10. **Xcode:** perlu dipasang di Mac ini agar target iOS bisa di-build dan dites. android dulu 
+11. **Remote git:** repo baru ini perlu di-push ke mana (misalnya GitHub, repo baru)? https://github.com/irwan33/Point_of_sale_Mobile.git
+
+## 10. Keputusan pemilik (2026-12-21)
+
+Pemilik menyetujui rencana dan menjawab di bagian 9; poin yang tidak dijawab memakai usulan default.
+
+1. Cakupan: bertahap sesuai usulan. Tahap pertama: login, Beranda, Kasir (termasuk popup pembayaran), Pesanan, dan Dapur.
+2. Peran: semua peran (Pemilik, Manajer, Kasir, Dapur).
+3. Login: PIN staf **dan** login email pemilik (jawaban "ya"). Pendaftaran usaha baru tetap di web.
+4. applicationId dan bundle ID: `com.ubykasir.pos`, nama aplikasi "UbyKasir".
+5. Signing (default): debug signing selama pengembangan. Keystore rilis dibuat terpisah dan disimpan di luar repo; tidak ada secret di repo.
+6. Cetak struk: ESC/POS langsung ke printer thermal Bluetooth (fitur baru yang disetujui).
+7. Pairing Bluetooth dan ekspor PDF/Excel laporan: dibawa (platform-specific).
+8. Pemesanan pelanggan dan panel admin: tidak termasuk (default).
+9. Server: hanya produksi (`https://<slug>.ubykasir.com/api/v1`), tanpa pilihan server lokal. Tes otomatis memakai Ktor MockEngine; uji manual ke produksi tidak boleh membuat transaksi sungguhan tanpa izin pemilik.
+10. Platform: Android dulu. Target iOS tetap dideklarasikan di Gradle, tetapi baru di-build dan dites setelah Xcode terpasang.
+11. Remote git: `https://github.com/irwan33/Point_of_sale_Mobile.git`. Pekerjaan di branch `feat/kmp-app`.
