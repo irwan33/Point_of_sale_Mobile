@@ -1,0 +1,452 @@
+package com.ubykasir.pos.ui
+
+import com.ubykasir.pos.data.AccountAuth
+import com.ubykasir.pos.data.ApiClient
+import com.ubykasir.pos.data.OrderDto
+import com.ubykasir.pos.data.OrderItemDto
+import com.ubykasir.pos.data.OrderSummaryDto
+import com.ubykasir.pos.data.PosApi
+import com.ubykasir.pos.data.ProductDto
+import com.ubykasir.pos.data.PublicStaff
+import com.ubykasir.pos.data.SecureStore
+import com.ubykasir.pos.data.Session
+import com.ubykasir.pos.ui.home.HomeViewModel
+import com.ubykasir.pos.ui.home.homeTabCounts
+import com.ubykasir.pos.ui.home.onboardingSteps
+import com.ubykasir.pos.ui.kds.KdsViewModel
+import com.ubykasir.pos.ui.kds.kdsBoard
+import com.ubykasir.pos.ui.login.AccountLoginViewModel
+import com.ubykasir.pos.ui.login.PinLoginViewModel
+import com.ubykasir.pos.ui.login.StoreEntryViewModel
+import com.ubykasir.pos.ui.orders.OrderDetailViewModel
+import com.ubykasir.pos.ui.orders.OrdersViewModel
+import com.ubykasir.pos.ui.orders.itemEditRules
+import com.ubykasir.pos.ui.orders.statusPill
+import com.ubykasir.pos.ui.pos.PosEvent
+import com.ubykasir.pos.ui.pos.PosViewModel
+import com.ubykasir.pos.ui.state.Invalidations
+import com.ubykasir.pos.ui.state.Now
+import com.ubykasir.pos.ui.state.Toast
+import com.ubykasir.pos.ui.state.ToastTone
+import com.ubykasir.pos.ui.state.Toasts
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ViewModelTest {
+    private class MemorySecureStore : SecureStore {
+        val values = mutableMapOf<String, String>()
+        override fun get(key: String) = values[key]
+        override fun put(key: String, value: String?) {
+            if (value == null) values.remove(key) else values[key] = value
+        }
+    }
+
+    /** DataStore dalam memori: persistensi berkas sudah dites di DataTest; di sini cukup perilaku Session. */
+    private class MemoryPreferences : DataStore<Preferences> {
+        private val state = MutableStateFlow(emptyPreferences())
+        override val data: Flow<Preferences> = state
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            transform(state.value).also { state.value = it }
+    }
+
+    private val secure = MemorySecureStore()
+    private val requests = mutableListOf<HttpRequestData>()
+    private val routes = mutableMapOf<String, () -> Pair<HttpStatusCode, String>>()
+    private val toasts = Toasts()
+    private val invalidations = Invalidations()
+    private val shown = mutableListOf<Toast>()
+    private lateinit var engine: MockEngine
+    private lateinit var session: Session
+    private lateinit var api: PosApi
+
+    private fun route(key: String, status: HttpStatusCode = HttpStatusCode.OK, data: () -> String) {
+        routes[key] = { status to if (status.value < 400) """{"success":true,"data":${data()}}""" else data() }
+    }
+
+    private fun HttpRequestData.json() = Json.parseToJsonElement((body as TextContent).text).jsonObject
+
+    /** MockEngine dan DataStore memakai dispatcher tes agar advanceUntilIdle ikut menunggu I/O. */
+    private fun TestScope.setup(): Now {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        engine = MockEngine(
+            MockEngineConfig().apply {
+                this.dispatcher = dispatcher
+                addHandler { request ->
+                    requests += request
+                    val key = "${request.method.value} ${request.url.encodedPath.removePrefix("/api/v1")}"
+                    val (status, body) = routes[key]?.invoke()
+                        ?: (HttpStatusCode.NotFound to """{"success":false,"error":{"code":"NOT_FOUND","message":"tidak ada rute $key"}}""")
+                    respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            },
+        )
+        session = Session(secure, MemoryPreferences())
+        api = PosApi(ApiClient(engine, session))
+        backgroundScope.launch { toasts.events.collect { shown += it } }
+        return Now { testScheduler.currentTime }
+    }
+
+    @AfterTest
+    fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun appStartResolvesStoreAndSession() = runTest {
+        setup()
+        assertEquals(AuthState.NeedsStore, AppViewModel(api, session).also { advanceUntilIdle() }.state.value)
+
+        session.signIn("kopisore", "jwt-1")
+        route("GET /auth/me") { """{"id":"st1","name":"Rina","role":"CASHIER"}""" }
+        val signedIn = AppViewModel(api, session).also { advanceUntilIdle() }.state.value
+        assertIs<AuthState.SignedIn>(signedIn)
+        assertEquals("Rina", signedIn.staff.name)
+
+        // Gagal apa pun saat /auth/me berarti token dihapus, sama dengan auth-provider.tsx.
+        routes.remove("GET /auth/me")
+        val app = AppViewModel(api, session).also { advanceUntilIdle() }
+        assertEquals(AuthState.SignedOut("kopisore"), app.state.value)
+        assertNull(secure.values["pos.token"])
+    }
+
+    @Test
+    fun logoutSendsTokenAndClearsSession() = runTest {
+        setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /auth/me") { """{"id":"st1","name":"Rina","role":"CASHIER"}""" }
+        route("POST /auth/logout") { "null" }
+        val app = AppViewModel(api, session).also { advanceUntilIdle() }
+
+        app.logout()
+        assertEquals(AuthState.SignedOut("kopisore"), app.state.value)
+        assertNull(session.token.value)
+        advanceUntilIdle()
+        assertEquals("Bearer jwt-1", requests.last { it.url.encodedPath.endsWith("/auth/logout") }.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun storeCodeIsValidatedThenSaved() = runTest {
+        setup()
+        val vm = StoreEntryViewModel(api, session)
+        vm.onInput("Ko")
+        vm.submit()
+        assertTrue(vm.state.value.error.startsWith("Kode toko tidak valid"))
+
+        route("GET /public/store") { """{"store":{"name":"Kopi Sore","slug":"kopisore"}}""" }
+        vm.onInput("  KopiSore ")
+        vm.submit()
+        advanceUntilIdle()
+        assertEquals("kopisore", vm.state.value.done)
+        assertEquals("kopisore", session.tenantSlug.value)
+        assertEquals("kopisore.ubykasir.com", requests.last().url.host)
+    }
+
+    @Test
+    fun pinLoginLocksAfterThreeFailures() = runTest {
+        val now = setup()
+        route("POST /auth/staff/login", HttpStatusCode.Unauthorized) { """{"success":false,"error":{"code":"UNAUTHORIZED","message":"PIN atau akun tidak valid."}}""" }
+        val vm = PinLoginViewModel("kopisore", api, session, now)
+        vm.select(PublicStaff("st1", "Rina", "CASHIER", "Kasir"))
+
+        repeat(2) { vm.submit("1111"); advanceUntilIdle() }
+        assertEquals("PIN atau akun tidak valid.", vm.state.value.error)
+        assertEquals(2, vm.state.value.tries)
+
+        vm.submit("1111")
+        advanceUntilIdle()
+        assertEquals("Terlalu banyak percobaan. Coba lagi sebentar lagi.", vm.state.value.error)
+        assertTrue(vm.isLocked())
+        val sent = requests.size
+        vm.submit("1234")
+        advanceUntilIdle()
+        assertEquals(sent, requests.size) // terkunci: tidak ada permintaan
+
+        advanceTimeBy(15_001)
+        route("POST /auth/staff/login") { """{"token":"jwt-2","refreshToken":"r","staff":{"id":"st1","name":"Rina","role":"CASHIER"}}""" }
+        vm.submit("1234")
+        advanceUntilIdle()
+        assertEquals("Rina", vm.state.value.signedIn?.name)
+        assertEquals("jwt-2", session.token.value)
+    }
+
+    @Test
+    fun accountLoginValidatesLikeZodAndCodeStep() = runTest {
+        setup()
+        val vm = AccountLoginViewModel(AccountAuth(engine, session))
+        vm.onIdentifier(" ab ")
+        vm.submit()
+        assertEquals("Isi username atau email.", vm.state.value.identifierError)
+        assertEquals("Isi password.", vm.state.value.passwordError)
+        assertTrue(requests.isEmpty())
+
+        routes["POST /auth/login"] = { HttpStatusCode.OK to """{"success":true,"data":{"sent":true}}""" }
+        vm.onIdentifier("Owner@x.id")
+        vm.onPassword("rahasia")
+        vm.submit()
+        advanceTimeBy(100)
+        assertEquals("owner@x.id", vm.state.value.sentTo)
+        assertEquals(60, vm.state.value.wait)
+        advanceTimeBy(10_000)
+        assertEquals(50, vm.state.value.wait)
+
+        vm.onCode("12a456")
+        vm.verify()
+        assertEquals("Kode harus 6 digit angka.", vm.state.value.codeError)
+        vm.cancelCode()
+    }
+
+    @Test
+    fun kitchenBoardAndAdvance() = runTest {
+        val now = setup()
+        val orders = """[{"orderNo":"POS-1","status":"CONFIRMED"},{"orderNo":"POS-2","status":"PENDING_CONFIRMATION"},{"orderNo":"POS-3","status":"CANCELLED"},{"orderNo":"POS-4","status":"READY"}]"""
+        session.signIn("kopisore", "jwt-1")
+        var loads = 0
+        routes["GET /orders"] = { loads++; HttpStatusCode.OK to """{"success":true,"data":$orders}""" }
+        route("PATCH /orders/POS-1/status") { """{"orderNo":"POS-1","status":"PREPARING"}""" }
+        val vm = KdsViewModel(api, toasts, invalidations, now)
+        backgroundScope.launch { vm.orders.state.collect {} }
+        runCurrent()
+
+        val board = kdsBoard(vm.orders.value.data!!)
+        assertEquals(1, board.pendingCount)
+        assertEquals(listOf(listOf("POS-1"), emptyList(), listOf("POS-4")), board.columns.map { (_, list) -> list.map { it.orderNo } })
+
+        vm.advance("POS-1", "PREPARING")
+        runCurrent()
+        assertEquals("""{"status":"PREPARING","note":""}""", (requests.last { it.method.value == "PATCH" }.body as TextContent).text)
+        assertEquals(Toast("Status pesanan diperbarui.", ToastTone.SUCCESS), shown.last())
+        assertEquals(2, loads) // invalidasi "orders" memuat ulang antrean
+    }
+
+    @Test
+    fun ordersFiltersSearchAndSelection() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /orders") { """[{"orderNo":"POS-1","tableName":"Meja 02"},{"orderNo":"POS-2","customerName":"Budi"}]""" }
+        val vm = OrdersViewModel(api, invalidations, now)
+        backgroundScope.launch { vm.orders.state.collect {} }
+        runCurrent()
+
+        vm.setStatus("READY")
+        assertNull(vm.orders.value.data) // kunci query baru: kembali ke loading
+        runCurrent()
+        assertEquals("/api/v1/orders?page=1&limit=100&status=READY", requests.last().url.encodedPathAndQuery)
+
+        vm.setSearch(" budi ")
+        val visible = vm.visible(vm.orders.value.data!!.data)
+        assertEquals(listOf("POS-2"), visible.map { it.orderNo })
+        assertEquals("POS-2", vm.activeNo(visible, isPhone = false))
+        assertNull(vm.activeNo(visible, isPhone = true))
+        vm.select("POS-1")
+        assertEquals("POS-1", vm.activeNo(visible, isPhone = true))
+        assertTrue(vm.sheetOpen.value)
+    }
+
+    @Test
+    fun payingReadyOrderAlsoCompletesIt() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("POST /orders/POS-1/payments") { """{"orderNo":"POS-1","status":"READY","paymentStatus":"PAID"}""" }
+        route("PATCH /orders/POS-1/status") { """{"orderNo":"POS-1","status":"COMPLETED","paymentStatus":"PAID"}""" }
+        val vm = OrderDetailViewModel("POS-1", api, toasts, invalidations, now)
+
+        var closed = false
+        vm.pay("QRIS") { closed = true }
+        advanceUntilIdle()
+
+        assertEquals("""{"method":"QRIS"}""", (requests.first { it.method.value == "POST" }.body as TextContent).text)
+        assertEquals("""{"status":"COMPLETED","note":""}""", (requests.last().body as TextContent).text)
+        assertEquals(Toast("Pembayaran diterima, pesanan ditutup.", ToastTone.SUCCESS), shown.last())
+        assertTrue(closed)
+    }
+
+    @Test
+    fun itemEditRefundMessageAndRules() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        val item = OrderItemDto(id = "i1", name = "Latte", unitPrice = 22_000.0, quantity = 2, createdAt = "t0")
+        val order = OrderDto(orderNo = "POS-1", paymentStatus = "PAID", paymentMethodLabel = "QRIS", total = 50_000.0, items = listOf(item, item.copy(id = "i2")))
+        route("PATCH /orders/POS-1/items/i1") { """{"orderNo":"POS-1","total":28000}""" }
+        val vm = OrderDetailViewModel("POS-1", api, toasts, invalidations, now)
+
+        vm.editItem(order, item, 1, " ", " salah input ") {}
+        advanceUntilIdle()
+        assertEquals("""{"quantity":1,"note":"","reason":"salah input"}""", (requests.last().body as TextContent).text)
+        assertEquals("Item diperbarui. Refund Rp22.000 (QRIS).", shown.last().message)
+
+        // Lunas tanpa hak refund: tidak boleh hapus atau mengurangi jumlah.
+        val rules = itemEditRules(order, item, 1, "", "alasan", canRefund = false, pending = false)
+        assertFalse(rules.canDelete)
+        assertFalse(rules.canSave)
+        assertEquals("Diantar", statusPill("DINE_IN", "UNPAID", "COMPLETED").label)
+    }
+
+    private val latte = ProductDto(
+        id = "p1", name = "Latte", price = 20_000.0, isActive = true, publishedChannels = mapOf("POS" to true), stockStatus = "AVAILABLE",
+        modifiers = listOf(com.ubykasir.pos.data.ModifierDto("m1", "Oat", 5_000.0), com.ubykasir.pos.data.ModifierDto("m2", "Shot", 3_000.5)),
+    )
+
+    @Test
+    fun posCartMergesLinesAndComputesTotals() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /store") { """{"settings":{"taxRate":10,"serviceRate":5,"rounding":500,"paymentMethods":{"CASH":true,"QRIS":true,"CARD":false,"UNPAID":true,"COMPLIMENT":false}}}""" }
+        val vm = PosViewModel(null, api, toasts, invalidations, now)
+        backgroundScope.launch { vm.store.state.collect {} }
+        runCurrent()
+
+        vm.addLine(latte, listOf("m2", "m1"), 1, "")
+        vm.addLine(latte, listOf("m1", "m2"), 2, "")
+        vm.addLine(latte, emptyList(), 1, "less sugar")
+        val cart = vm.state.value.cart
+        assertEquals(2, cart.size)
+        assertEquals(3, cart[0].quantity)
+        assertEquals(28_000.5, cart[0].unitPrice)
+        assertEquals(listOf("CASH", "QRIS", "UNPAID"), vm.availablePaymentMethods())
+
+        // 28.000,5 x 3 + 20.000 = 104.001,5; layanan 5% = 5.200; pajak 10% dari 109.201,5 = 10.920; 120.121,5 dibulatkan 500.
+        val totals = vm.totals()
+        assertEquals(104_001.5, totals.subtotal)
+        assertEquals(5_200.0, totals.serviceAmount)
+        assertEquals(10_920.0, totals.taxAmount)
+        assertEquals(120_000.0, totals.total)
+
+        vm.changeQuantity(1, -1)
+        assertEquals(1, vm.state.value.cart.size)
+    }
+
+    @Test
+    fun posOpenPaymentRulesAndMergeIntoOpenOrder() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /entitlements") { """{"features":{"qr":true}}""" }
+        route("GET /orders") { """[{"orderNo":"POS-7","type":"DINE_IN","status":"READY","paymentStatus":"UNPAID"}]""" }
+        route("POST /orders/POS-7/items") { """{"orderNo":"POS-7"}""" }
+        val vm = PosViewModel(null, api, toasts, invalidations, now)
+        backgroundScope.launch { vm.entitlements.state.collect {} }
+        backgroundScope.launch { vm.tableOpenOrders.state.collect {} }
+        runCurrent()
+
+        vm.openPayment()
+        runCurrent()
+        assertEquals("Keranjang masih kosong.", shown.last().message)
+
+        vm.addLine(latte, emptyList(), 1, "")
+        vm.openPayment()
+        runCurrent()
+        assertEquals("Pilih meja untuk pesanan dine-in.", shown.last().message)
+
+        vm.setTable("t1")
+        runCurrent()
+        assertEquals("POS-7", vm.mergeTarget())
+        val event = backgroundScope.launch { assertEquals(PosEvent.OpenOrder("POS-7"), vm.events.first()) }
+        vm.openPayment()
+        advanceUntilIdle()
+        assertEquals("""{"lines":[{"productId":"p1","quantity":1,"modifierIds":[],"note":""}]}""", (requests.last { it.method.value == "POST" }.body as TextContent).text)
+        assertEquals("Item ditambahkan ke pesanan POS-7.", shown.last().message)
+        assertTrue(vm.state.value.cart.isEmpty())
+        assertTrue(event.isCompleted)
+    }
+
+    @Test
+    fun posCreateOrderResetsAndHandlesTableConflict() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /entitlements") { """{"features":{"qr":false}}""" }
+        var conflict = true
+        routes["POST /orders"] = {
+            if (conflict) HttpStatusCode.Conflict to """{"success":false,"error":{"code":"CONFLICT","message":"Meja ini masih punya open order #POS-7; tambahkan item ke pesanan itu.","details":{"orderNo":"POS-7"}}}"""
+            else HttpStatusCode.OK to """{"success":true,"data":{"order":{"orderNo":"POS-9"},"duplicate":false}}"""
+        }
+        val vm = PosViewModel(null, api, toasts, invalidations, now)
+        backgroundScope.launch { vm.entitlements.state.collect {} }
+        runCurrent()
+        assertEquals("TAKEAWAY", vm.state.value.orderType) // tanpa fitur QR, dine-in tidak tersedia
+
+        vm.addLine(latte, emptyList(), 2, "")
+        vm.openPayment()
+        assertTrue(vm.state.value.paymentOpen)
+        val key = vm.state.value.idempotencyKey
+        assertTrue(key.startsWith("pos_"))
+
+        vm.createOrder(isPhone = true)
+        advanceUntilIdle()
+        assertFalse(vm.state.value.paymentOpen)
+        assertTrue(vm.state.value.orderOpen)
+        assertEquals(2, vm.state.value.cart.single().quantity)
+
+        conflict = false
+        vm.createOrder(isPhone = false)
+        advanceUntilIdle()
+        val body = requests.last { it.method.value == "POST" }.json()
+        assertEquals(key, body["idempotencyKey"]!!.jsonPrimitive.content)
+        assertEquals("TAKEAWAY", body["type"]!!.jsonPrimitive.content)
+        assertFalse("tableId" in body)
+        assertEquals("POS-9", vm.state.value.confirmedOrder?.orderNo)
+        assertTrue(vm.state.value.cart.isEmpty())
+        assertTrue(vm.state.value.idempotencyKey != key)
+        assertEquals("Order berhasil dibuat.", shown.last().message)
+    }
+
+    @Test
+    fun homeVariantCountsOnboardingAndConfirm() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("POST /orders/POS-5/confirm") { """{"orderNo":"POS-5","status":"CONFIRMED"}""" }
+        val vm = HomeViewModel(com.ubykasir.pos.data.StaffDto(id = "st1", name = "Ani", role = "OWNER"), api, session, toasts, invalidations, now)
+        runCurrent()
+        assertEquals("FOKUS", vm.variant.value)
+        session.setHomeView("ANEH")
+        runCurrent()
+        assertEquals("FOKUS", vm.variant.value) // nilai tak dikenal diabaikan seperti web
+        vm.changeVariant("PAPAN")
+        runCurrent()
+        assertEquals("PAPAN", vm.variant.value)
+
+        val data = com.ubykasir.pos.data.DashboardData(activeOrders = listOf(OrderSummaryDto(orderNo = "A"), OrderSummaryDto(orderNo = "B")))
+        assertEquals(mapOf("pesanan" to 2, "meja" to 0, "stok" to 0, "produk" to 0), homeTabCounts(data))
+        assertEquals(1, homeTabCounts(data.copy(pendingOrders = listOf(OrderDto(orderNo = "C"))))["pesanan"])
+
+        val menu = listOf(latte.copy(costPrice = 9_000.0))
+        assertEquals(listOf(true, true, true, false), onboardingSteps(false, menu, null, 1, 0)!!.map { it.done })
+        assertNull(onboardingSteps(false, menu, null, 1, 1))
+        assertEquals(listOf(false, true, false, false), onboardingSteps(true, menu, emptyList(), null, null)!!.map { it.done })
+
+        vm.confirm(OrderDto(orderNo = "POS-5"))
+        advanceUntilIdle()
+        assertEquals(Toast("Pesanan dikonfirmasi. Stok dikonsumsi.", ToastTone.SUCCESS), shown.last())
+    }
+}

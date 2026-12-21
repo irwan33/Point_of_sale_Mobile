@@ -76,6 +76,22 @@ const discountCases = ['', '0', '10', '12.5', '100', '150', '-5', '007', '1e1', 
 const refundCases = [[true, 50_000, 28_000], [true, 25_500.5, 0.3], [true, 0.3, 0.1], [false, 50_000, 28_000], [true, 28_000, 50_000], [true, 104_000, 104_000]]
   .map(([paid, before, after]) => ({ paid, before, after, refund: paid ? before - after : 0 }));
 
+// Statistik omzet Beranda (home/page.tsx, RevenueOverview): rumus disalin persis.
+const revenueStats = (daily, revenueToday, paidCount) => {
+  const today = daily[daily.length - 1]?.revenue ?? revenueToday;
+  const yesterday = daily[daily.length - 2]?.revenue ?? 0;
+  const change = yesterday > 0 ? Math.round(((today - yesterday) / yesterday) * 100) : null;
+  const best = Math.max(today, ...daily.map((point) => point.revenue));
+  const bestPercent = best > 0 ? Math.round((today / best) * 100) : 0;
+  const average = paidCount > 0 ? Math.round(revenueToday / paidCount) : 0;
+  return { today, change, bestPercent, average };
+};
+const statsCases = [
+  [[], 0, 0], [[], 150_000, 3], [[100_000], 100_000, 4], [[80_000, 100_000], 100_000, 7], [[100_000, 80_000], 80_000, 3],
+  [[0, 50_000], 50_000, 1], [[120_000, 90_000, 105_000], 105_000, 6], [[33_333.5, 66_667.25], 66_667.25, 3], [[100_000, 50_250], 50_250, 2],
+  [[200_000, 0], 0, 0], [[1, 3], 3, 2], [[3, 1], 1, 1],
+].map(([revenues, revenueToday, paidCount]) => ({ revenues, revenueToday, paidCount, out: revenueStats(revenues.map((revenue) => ({ revenue })), revenueToday, paidCount) }));
+
 const num = (value) => {
   if (Object.is(value, -0)) return '-0.0';
   return Number.isInteger(value) ? `${value}.0` : `${value}`;
@@ -95,6 +111,11 @@ ${totals.map(({ input: i, output: o }) => `        doubleArrayOf(${[i.subtotal, 
     // value, step, hasil
     val roundTo: List<DoubleArray> = listOf(
 ${roundToCases.map((c) => `        doubleArrayOf(${num(c.value)}, ${num(c.step)}, ${num(c.output)}),`).join('\n')}
+    )
+
+    // omzet harian, omzet hari ini (kpi), jumlah lunas -> hari ini, perubahan % (null), % hari terbaik, rata-rata
+    val revenueStats: List<RevenueStatsCase> = listOf(
+${statsCases.map((c) => `        RevenueStatsCase(listOf(${c.revenues.map(num).join(', ')}), ${num(c.revenueToday)}, ${c.paidCount}, ${num(c.out.today)}, ${c.out.change === null ? 'null' : num(c.out.change)}, ${num(c.out.bestPercent)}, ${num(c.out.average)}),`).join('\n')}
     )
 
     // input, nilai diskon, teks yang ditampilkan ulang
@@ -117,12 +138,13 @@ ${cartCases.map((c) => `        CartCase(listOf(${c.lines.map((l) => `CartCaseLi
     )
 }
 
+internal data class RevenueStatsCase(val revenues: List<Double>, val revenueToday: Double, val paidCount: Int, val today: Double, val change: Double?, val bestPercent: Double, val average: Double)
 internal data class CartCaseLine(val price: Double, val modifierPrices: List<Double>, val quantity: Int)
 internal data class CartCase(val lines: List<CartCaseLine>, val unitPrices: List<Double>, val subtotal: Double)
 `;
 const target = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../shared/src/commonTest/kotlin/com/ubykasir/pos/core/money/MoneyFixtures.kt');
 writeFileSync(target, out);
-const moneyCount = (`discount ${discountCases.length}, refund ${refundCases.length}, totals ${totals.length}, roundTo ${roundToCases.length}, formatIDR ${formatCases.length}, cart ${cartCases.length} `);
+const moneyCount = (`stats ${statsCases.length}, discount ${discountCases.length}, refund ${refundCases.length}, totals ${totals.length}, roundTo ${roundToCases.length}, formatIDR ${formatCases.length}, cart ${cartCases.length} `);
 
 // Konstanta domain yang dipakai layar staf.
 const constants = path.join(posRepo, 'packages/shared/src/constants');

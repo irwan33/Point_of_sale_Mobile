@@ -62,6 +62,17 @@ class MoneyTest {
     }
 
     @Test
+    fun revenueStatsMatchWeb() {
+        MoneyFixtures.revenueStats.forEachIndexed { index, case ->
+            val stats = revenueStats(case.revenues, case.revenueToday, case.paidCount)
+            assertSameDouble(case.today, stats.today, "hari ini #$index")
+            assertEquals(case.change, stats.change, "perubahan #$index")
+            assertSameDouble(case.bestPercent, stats.bestPercent, "persen terbaik #$index")
+            assertSameDouble(case.average, stats.average, "rata-rata #$index")
+        }
+    }
+
+    @Test
     fun itemEditRefundMatchesWeb() {
         MoneyFixtures.itemRefunds.forEach { (input, refund) ->
             assertSameDouble(refund, itemEditRefund(input.first, input.second, input.third), "refund $input")

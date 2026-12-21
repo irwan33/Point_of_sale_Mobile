@@ -61,15 +61,16 @@ class ApiClient(engine: HttpClientEngine, private val session: Session) {
         body: String? = null,
         authenticated: Boolean = true,
         slug: String? = null,
+        token: String? = null,
     ): ApiResult<T> {
         val tenantSlug = slug ?: session.tenantSlug.value
             ?: throw ApiException("NO_TENANT", "Toko belum dipilih.", 0)
-        val token = if (authenticated) session.token.value else null
+        val bearer = if (authenticated) token ?: session.token.value else null
 
         val response = try {
             http.request(ApiConfig.tenantBaseUrl(tenantSlug) + path) {
                 this.method = method
-                if (token != null) header(HttpHeaders.Authorization, "Bearer $token")
+                if (bearer != null) header(HttpHeaders.Authorization, "Bearer $bearer")
                 if (body != null) {
                     contentType(ContentType.Application.Json)
                     setBody(body)

@@ -243,3 +243,34 @@ class DataTest {
         assertEquals("?q=kopi+susu&x=%26%3D%C3%A9&n=5", buildQuery("q" to "kopi susu", "x" to "&=é", "n" to 5))
     }
 }
+
+class AppModuleTest {
+    @kotlin.test.Test
+    fun moduleResolvesEveryViewModel() {
+        val secure = object : SecureStore {
+            override fun get(key: String): String? = null
+            override fun put(key: String, value: String?) {}
+        }
+        val path = (okio.FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "di-${kotlin.random.Random.nextLong()}.preferences_pb").toString()
+        val koin = org.koin.core.context.startKoin {
+            modules(com.ubykasir.pos.di.appModule(com.ubykasir.pos.di.PlatformDeps(io.ktor.client.engine.mock.MockEngine { error("tanpa jaringan") }, secure, path)))
+        }.koin
+        try {
+            koin.verifyResolvable()
+        } finally {
+            org.koin.core.context.stopKoin()
+        }
+    }
+
+    private fun org.koin.core.Koin.verifyResolvable() {
+        val staff = StaffDto(id = "s", role = "OWNER")
+        get<com.ubykasir.pos.ui.login.StoreEntryViewModel>()
+        get<com.ubykasir.pos.ui.login.AccountLoginViewModel>()
+        get<com.ubykasir.pos.ui.login.PinLoginViewModel> { org.koin.core.parameter.parametersOf("kopisore") }
+        get<com.ubykasir.pos.ui.shell.ShellViewModel> { org.koin.core.parameter.parametersOf(staff) }
+        get<com.ubykasir.pos.ui.home.HomeViewModel> { org.koin.core.parameter.parametersOf(staff) }
+        get<com.ubykasir.pos.ui.orders.OrdersViewModel>()
+        get<com.ubykasir.pos.ui.orders.OrderDetailViewModel> { org.koin.core.parameter.parametersOf("POS-1") }
+        get<com.ubykasir.pos.ui.kds.KdsViewModel>()
+    }
+}

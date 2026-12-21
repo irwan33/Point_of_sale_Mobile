@@ -77,11 +77,26 @@ fun applyDiscountInput(input: String): Double {
     return max(0.0, kotlin.math.min(100.0, if (parsed.isNaN()) 0.0 else parsed))
 }
 
-/** `String(next)` untuk diskon 0..100: bilangan bulat tanpa ".0". */
-fun discountText(value: Double): String {
-    // shortcut: angka di bawah 0,001 ditulis Kotlin dengan notasi E (JS: desimal biasa); input diskon wajar tidak sekecil itu.
-    return if (value == floor(value)) value.toLong().toString() else value.toString()
+/** `String(number)` JavaScript untuk angka tampilan (diskon, stok): bilangan bulat tanpa ".0". */
+fun jsNumberString(value: Double): String {
+    // shortcut: |angka| < 0,001 atau >= 1e7 non-bulat ditulis Kotlin dengan notasi E (JS: desimal biasa); tidak terjadi untuk diskon/stok wajar.
+    return if (value == floor(value) && kotlin.math.abs(value) < 1e15) value.toLong().toString() else value.toString()
 }
+
+fun discountText(value: Double): String = jsNumberString(value)
 
 /** Refund saat ubah item pesanan lunas (orders/page.tsx, ItemEditModal): total lama dikurangi total baru. */
 fun itemEditRefund(paid: Boolean, totalBefore: Double, totalAfter: Double): Double = if (paid) totalBefore - totalAfter else 0.0
+
+data class RevenueStats(val today: Double, val change: Double?, val bestPercent: Double, val average: Double)
+
+/** Kartu omzet Beranda (home/page.tsx, RevenueOverview): perubahan dari kemarin, % hari terbaik, rata-rata transaksi. */
+fun revenueStats(dailyRevenues: List<Double>, revenueToday: Double, paidCount: Int): RevenueStats {
+    val today = dailyRevenues.lastOrNull() ?: revenueToday
+    val yesterday = dailyRevenues.getOrNull(dailyRevenues.size - 2) ?: 0.0
+    val change = if (yesterday > 0) jsRound(((today - yesterday) / yesterday) * 100) else null
+    val best = (listOf(today) + dailyRevenues).fold(Double.NEGATIVE_INFINITY) { acc, value -> max(acc, value) }
+    val bestPercent = if (best > 0) jsRound((today / best) * 100) else 0.0
+    val average = if (paidCount > 0) jsRound(revenueToday / paidCount) else 0.0
+    return RevenueStats(today, change, bestPercent, average)
+}

@@ -37,6 +37,8 @@ class Query<T>(
     private val intervalMs: Long? = null,
     private val staleMs: Long = 10_000,
     private val now: () -> Long,
+    keys: Set<String> = emptySet(),
+    invalidations: Invalidations? = null,
     private val fetch: suspend () -> T,
 ) {
     private val values = MutableStateFlow(QueryState<T>())
@@ -58,12 +60,27 @@ class Query<T>(
         merge(ticks, refreshes).conflate().collect { load() }
     }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), QueryState())
 
+    init {
+        if (invalidations != null && keys.isNotEmpty()) {
+            scope.launch { invalidations.events.collect { invalidated -> if (invalidated.any { it in keys }) refresh() } }
+        }
+    }
+
     val value: QueryState<T> get() = values.value
+
+    /** Nilai terakhir tanpa memicu pemuatan (untuk ViewModel yang bereaksi pada data query lain). */
+    val current: StateFlow<QueryState<T>> get() = values
 
     /** invalidateQueries/refetch: muat ulang bila sedang diamati; bila tidak, saat diamati lagi data dianggap basi. */
     fun refresh() {
         fetchedAt = null
         refreshes.tryEmit(Unit)
+    }
+
+    /** Kunci query berubah (mis. filter): data lama dibuang sehingga layar kembali ke LoadingState. */
+    fun reset() {
+        values.value = QueryState()
+        refresh()
     }
 
     private suspend fun load() {
@@ -90,6 +107,16 @@ class Query<T>(
 
     private companion object {
         const val RETRY_DELAY_MS = 1_000L
+    }
+}
+
+/** invalidateQueries di web: kunci yang dibatalkan dimuat ulang oleh setiap Query yang memakainya. */
+class Invalidations {
+    private val _events = MutableSharedFlow<Set<String>>(extraBufferCapacity = 16)
+    val events = _events
+
+    fun invalidate(vararg keys: String) {
+        _events.tryEmit(keys.toSet())
     }
 }
 

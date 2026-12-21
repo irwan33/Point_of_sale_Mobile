@@ -1,0 +1,45 @@
+package com.ubykasir.pos.di
+
+import com.ubykasir.pos.data.AccountAuth
+import com.ubykasir.pos.data.ApiClient
+import com.ubykasir.pos.data.PosApi
+import com.ubykasir.pos.data.SecureStore
+import com.ubykasir.pos.data.Session
+import com.ubykasir.pos.data.StaffDto
+import com.ubykasir.pos.data.createPreferences
+import com.ubykasir.pos.ui.AppViewModel
+import com.ubykasir.pos.ui.home.HomeViewModel
+import com.ubykasir.pos.ui.kds.KdsViewModel
+import com.ubykasir.pos.ui.login.AccountLoginViewModel
+import com.ubykasir.pos.ui.login.PinLoginViewModel
+import com.ubykasir.pos.ui.login.StoreEntryViewModel
+import com.ubykasir.pos.ui.orders.OrderDetailViewModel
+import com.ubykasir.pos.ui.orders.OrdersViewModel
+import com.ubykasir.pos.ui.pos.PosViewModel
+import com.ubykasir.pos.ui.shell.ShellViewModel
+import com.ubykasir.pos.ui.state.Invalidations
+import com.ubykasir.pos.ui.state.Toasts
+import io.ktor.client.engine.HttpClientEngine
+import org.koin.dsl.module
+
+/** Bagian yang berbeda per platform: mesin HTTP, penyimpanan token aman, lokasi berkas preferensi. */
+class PlatformDeps(val engine: HttpClientEngine, val secureStore: SecureStore, val preferencesPath: String)
+
+fun appModule(platform: PlatformDeps) = module {
+    single { Session(platform.secureStore, createPreferences(platform.preferencesPath)) }
+    single { PosApi(ApiClient(platform.engine, get())) }
+    single { AccountAuth(platform.engine, get()) }
+    single { Toasts() }
+    single { Invalidations() }
+
+    factory { AppViewModel(get(), get()) }
+    factory { StoreEntryViewModel(get(), get()) }
+    factory { (slug: String) -> PinLoginViewModel(slug, get(), get()) }
+    factory { AccountLoginViewModel(get()) }
+    factory { (staff: StaffDto) -> ShellViewModel(staff, get(), get(), get()) }
+    factory { (staff: StaffDto) -> HomeViewModel(staff, get(), get(), get(), get()) }
+    factory { (addTo: String?) -> PosViewModel(addTo, get(), get(), get()) }
+    factory { OrdersViewModel(get(), get()) }
+    factory { (orderNo: String) -> OrderDetailViewModel(orderNo, get(), get(), get()) }
+    factory { KdsViewModel(get(), get(), get()) }
+}

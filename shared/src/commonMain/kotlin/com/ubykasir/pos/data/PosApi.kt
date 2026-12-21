@@ -4,6 +4,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.encodeURLPathPart
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.serializer
 
 /** Endpoint yang dipakai layar staf tahap pertama; path, query, dan body sama dengan apps/web. */
 class PosApi(private val client: ApiClient) {
@@ -13,8 +14,9 @@ class PosApi(private val client: ApiClient) {
     suspend fun staffLogin(slug: String, staffId: String, pin: String): StaffLoginResponse =
         client.send(HttpMethod.Post, "/auth/staff/login", StaffLoginBody(staffId, pin), authenticated = false, slug = slug)
     suspend fun me(): StaffDto = client.get("/auth/me")
-    suspend fun logout() {
-        client.post<JsonElement>("/auth/logout")
+    /** Token diberikan eksplisit karena sesi lokal langsung dihapus tanpa menunggu balasan (auth-provider.tsx). */
+    suspend fun logout(token: String) {
+        client.request(HttpMethod.Post, "/auth/logout", serializer<JsonElement>(), token = token)
     }
     suspend fun hasLinkedAccount(): Boolean = client.get<LinkedAccount>("/auth/me/account").linked
     suspend fun switchTenant(): String = client.post<RedirectBody>("/auth/switch").redirectUrl
@@ -26,6 +28,14 @@ class PosApi(private val client: ApiClient) {
     suspend fun revenue(): RevenueSeries = client.get("/dashboard/revenue")
     suspend fun topProducts(from: String, to: String): List<TopProductRow> =
         client.get("/reports/top-products" + buildQuery("limit" to 5, "from" to from, "to" to to))
+    suspend fun businesses(): BusinessesRevenue = client.get("/dashboard/businesses")
+
+    // Kartu langkah awal (onboarding-card.tsx).
+    suspend fun onboardingProducts(): List<ProductDto> = client.get("/products?limit=100")
+    suspend fun onboardingCategories(): List<JsonElement> = client.get("/categories?limit=1")
+    suspend fun onboardingExpenses(): ExpenseListResponse = client.get("/expenses?limit=1")
+    suspend fun onboardingIngredients(): List<IngredientSummary> = client.get("/ingredients?limit=100&active=true")
+
     suspend fun serveRequest(requestId: String) {
         client.post<JsonElement>("/service-requests/${requestId.encodeURLPathPart()}/serve")
     }

@@ -1,0 +1,67 @@
+package com.ubykasir.pos.ui.shell
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.ubykasir.pos.core.model.visibleTabs
+import com.ubykasir.pos.data.AccountAuth
+import com.ubykasir.pos.data.ApiConfig
+import com.ubykasir.pos.data.PosApi
+import com.ubykasir.pos.data.StaffDto
+import com.ubykasir.pos.data.apiErrorMessage
+import com.ubykasir.pos.ui.state.Invalidations
+import com.ubykasir.pos.ui.state.Now
+import com.ubykasir.pos.ui.state.Query
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+/** Path web per tab (staff-shell.tsx TAB_PATHS), untuk tab yang belum diport (keputusan pemilik no. 13). */
+val TAB_PATHS = mapOf(
+    "home" to "/app/home", "pos" to "/app/pos", "orders" to "/app/orders", "kds" to "/app/kds", "inv" to "/app/inventory",
+    "prod" to "/app/products", "tables" to "/app/tables", "web" to "/app/website", "rep" to "/app/reports",
+    "bill" to "/app/billing", "fin" to "/app/finance", "set" to "/app/settings",
+)
+
+/** Tab yang sudah punya layar native; tab lain dibuka di web. */
+val NATIVE_TABS = setOf("home", "pos", "orders", "kds")
+
+fun webUrl(slug: String, path: String) = "https://$slug.${ApiConfig.BASE_DOMAIN}$path"
+
+/** staff-shell.tsx dan switch-tenant-button.tsx. */
+class ShellViewModel(
+    private val staff: StaffDto,
+    private val api: PosApi,
+    private val accountAuth: AccountAuth,
+    invalidations: Invalidations,
+    now: Now = Now.System,
+) : ViewModel() {
+    val store = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("store"), invalidations = invalidations) { api.store() }
+    val entitlements = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("entitlements"), invalidations = invalidations) { api.entitlements() }
+
+    private val dashboardRole = staff.role == "OWNER" || staff.role == "MANAGER"
+    val linkedAccount = Query(viewModelScope, staleMs = 60_000, now = now::millis) { dashboardRole && api.hasLinkedAccount() }
+
+    fun tabs(features: Map<String, Boolean>?): List<String> = visibleTabs(staff.role, staff.permissions, features)
+
+    private val _switching = MutableStateFlow(false)
+    val switching: StateFlow<Boolean> = _switching
+    private val _switchError = MutableStateFlow("")
+    val switchError: StateFlow<String> = _switchError
+
+    /** "Ganti usaha": URL dari /auth/switch dibuka di domain pusat, lalu pemilih usaha ditampilkan. */
+    fun switchTenant(onReady: () -> Unit) {
+        if (_switching.value) return
+        _switching.value = true
+        _switchError.value = ""
+        viewModelScope.launch {
+            try {
+                accountAuth.resume(api.switchTenant())
+                onReady()
+            } catch (error: Exception) {
+                _switchError.value = apiErrorMessage(error)
+            } finally {
+                _switching.value = false
+            }
+        }
+    }
+}

@@ -1,6 +1,7 @@
 package com.ubykasir.pos.data
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 // DTO dari apps/web/lib/types.ts dan @pos/shared types (repo POS). Semua field punya default agar field yang
 // hilang tidak menggagalkan satu layar (di web cukup jadi undefined). Uang Double: kolom DB Decimal(14,2).
@@ -128,6 +129,9 @@ data class ProductDto(
     val modifiers: List<ModifierDto> = emptyList(),
     val capacity: Double? = null,
     val stockStatus: String = "",
+    // Hanya untuk kartu langkah awal Beranda (isi resep, isi HPP).
+    val recipe: List<JsonElement> = emptyList(),
+    val costPrice: Double? = null,
 )
 
 @Serializable
@@ -278,6 +282,7 @@ data class LowIngredient(
     val baseUnit: String = "",
     val currentStock: Double = 0.0,
     val minStock: Double = 0.0,
+    val available: Double = 0.0,
 )
 
 @Serializable
@@ -375,3 +380,24 @@ data class CreateOrderBody(
     val complimentReason: String? = null,
     val lines: List<OrderLineBody>,
 )
+
+@Serializable
+data class BusinessRevenue(
+    val slug: String = "",
+    val name: String = "",
+    val current: Boolean = false,
+    val outlets: Int = 0,
+    val revenueToday: Double = 0.0,
+    val revenueMonth: Double = 0.0,
+    val paidToday: Int = 0,
+)
+
+@Serializable
+data class BusinessesRevenue(val totalToday: Double = 0.0, val totalMonth: Double = 0.0, val businesses: List<BusinessRevenue> = emptyList())
+
+/** Hanya kolom yang dipakai kartu langkah awal Beranda. */
+@Serializable
+data class IngredientSummary(val id: String = "", val currentStock: Double = 0.0)
+
+@Serializable
+data class ExpenseListResponse(val items: List<JsonElement> = emptyList())
