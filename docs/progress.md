@@ -55,7 +55,7 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Total tes: MoneyTest 8, DomainTest 3, DataTest 9, AppModuleTest 1, FormatTest 5, QueryTest 3, ViewModelTest 13 = 42 lolos. Gerbang: test host Android, assembleDebug, kompilasi iOS (arm64 dan simulator) dan tes iOS berhasil.
 - Penyimpangan: pesan validasi panjang maksimal 200 karakter memakai teks bawaan zod versi lama ("String must contain at most 200 character(s)"); hanya muncul bila input lebih dari 200 karakter.
 
-## Tahap 2.5: UI Compose Multiplatform
+## Tahap 2.5: UI Compose Multiplatform (commit c02db62)
 
 - Library baru (versi persis, dirilis lebih dari 14 hari): lifecycle-viewmodel-compose 2.11.0 (2026-07-13), compose components-resources 1.13.0 (2026-12-01; versi sama dengan Compose MP yang sudah dipakai), coil-compose dan coil-network-ktor3 3.6.3 (2026-09-18) untuk logo dan foto produk.
 - Layar (commonMain, sama untuk Android dan iOS): kode toko, login PIN, login email dengan kode verifikasi dan pemilih usaha, shell staf (header, tab, bottom nav kasir di ponsel, pita status langganan, Ganti Usaha, Keluar), Beranda (4 tampilan), Kasir (ponsel: daftar dan sheet order; tablet: grid dan panel 380), popup tambahan, pembayaran, dan order dikonfirmasi, Pesanan (daftar, panel, popup detail, struk, ubah item, batal/refund), Dapur.
