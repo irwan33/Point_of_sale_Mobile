@@ -4,24 +4,24 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 
-// Port dari packages/shared/src/utils/money.ts (repo POS). Hitungan memakai Double persis seperti
-// JavaScript agar hasilnya identik; dites terhadap MoneyFixtures yang dibuat dari kode TS aslinya.
+// Port dari packages/shared/src/utils/money.ts (repo POS). Semua nilai uang Double persis seperti number
+// JavaScript (kolom uang di DB Decimal(14,2), jadi bisa pecahan); dites terhadap MoneyFixtures dari kode TS aslinya.
 
 data class OrderTotalsInput(
-    val subtotal: Long,
+    val subtotal: Double,
     val discountPercent: Double,
     val serviceRate: Double,
     val taxRate: Double,
-    val rounding: Long,
+    val rounding: Double,
 )
 
 data class OrderTotals(
-    val subtotal: Long,
-    val discountAmount: Long,
-    val serviceAmount: Long,
-    val taxAmount: Long,
-    val roundingAmount: Long,
-    val total: Long,
+    val subtotal: Double,
+    val discountAmount: Double,
+    val serviceAmount: Double,
+    val taxAmount: Double,
+    val roundingAmount: Double,
+    val total: Double,
 )
 
 /** Math.round JavaScript: .5 selalu ke atas (-2.5 -> -2), dan -0.5..-0 menjadi -0. */
@@ -38,23 +38,16 @@ fun roundTo(value: Double, step: Double): Double {
 }
 
 fun computeOrderTotals(input: OrderTotalsInput): OrderTotals {
-    val subtotal = max(0.0, input.subtotal.toDouble())
+    val subtotal = max(0.0, input.subtotal)
     val discountAmount = jsRound((subtotal * input.discountPercent) / 100)
     val netSubtotal = subtotal - discountAmount
     val serviceAmount = jsRound((netSubtotal * input.serviceRate) / 100)
     val taxAmount = jsRound(((netSubtotal + serviceAmount) * input.taxRate) / 100)
     val beforeRounding = netSubtotal + serviceAmount + taxAmount
-    val total = roundTo(beforeRounding, input.rounding.toDouble())
+    val total = roundTo(beforeRounding, input.rounding)
     val roundingAmount = total - beforeRounding
 
-    return OrderTotals(
-        subtotal = subtotal.toLong(),
-        discountAmount = discountAmount.toLong(),
-        serviceAmount = serviceAmount.toLong(),
-        taxAmount = taxAmount.toLong(),
-        roundingAmount = roundingAmount.toLong(),
-        total = total.toLong(),
-    )
+    return OrderTotals(subtotal, discountAmount, serviceAmount, taxAmount, roundingAmount, total)
 }
 
 /** `Rp` + toLocaleString('id-ID'): pemisah ribuan titik, tanpa desimal setelah dibulatkan. */
@@ -67,10 +60,10 @@ fun formatIDR(value: Double): String {
     return "Rp${if (negative) "-" else ""}$grouped"
 }
 
-fun formatIDR(value: Long): String = formatIDR(value.toDouble())
-
 /** Harga satuan baris Kasir: harga produk + harga modifier terpilih (apps/web/app/app/pos/page.tsx, addLine). */
-fun lineUnitPrice(price: Long, modifierPrices: List<Long>): Long = price + modifierPrices.sum()
+fun lineUnitPrice(price: Double, modifierPrices: List<Double>): Double =
+    price + modifierPrices.fold(0.0) { total, modifierPrice -> total + modifierPrice }
 
-/** Subtotal keranjang: jumlah harga satuan x jumlah (pos/page.tsx, `subtotal`). */
-fun cartSubtotal(lines: List<Pair<Long, Int>>): Long = lines.sumOf { (unitPrice, quantity) -> unitPrice * quantity }
+/** Subtotal keranjang: jumlah harga satuan x jumlah, dijumlah berurutan dari 0 (pos/page.tsx, `subtotal`). */
+fun cartSubtotal(lines: List<Pair<Double, Int>>): Double =
+    lines.fold(0.0) { total, (unitPrice, quantity) -> total + unitPrice * quantity }

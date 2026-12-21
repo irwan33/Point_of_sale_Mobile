@@ -24,7 +24,8 @@ const int = (max) => Math.floor(rand() * max);
 
 // computeOrderTotals: kasus tepi lalu acak.
 const totalsInputs = [];
-const edgeSubtotals = [0, 1, 5, 15, 25, 50, 99, 100, 150, 250, 333, 1_005, 4_950, 22_000, 99_999, 100_000, 1_234_567, 999_999_999, -1, -5_000];
+// Kolom uang di DB Decimal(14,2), jadi subtotal pecahan ikut dites.
+const edgeSubtotals = [0, 1, 5, 15, 25, 50, 99, 100, 150, 250, 333, 1_005, 4_950, 22_000, 99_999, 100_000, 1_234_567, 999_999_999, -1, -5_000, 0.3, 1_500.5, 25_500.25, 33_333.33, 99_999.99, 0.1 + 0.2];
 const rates = [0, 2.5, 5, 7.5, 10, 11, 12.5, 15, 33.3];
 const discounts = [0, 1, 5, 10, 12.5, 15, 33, 50, 99, 100];
 const roundings = [0, 1, 50, 100, 500, 1000, -100];
@@ -33,7 +34,7 @@ for (const subtotal of edgeSubtotals) {
     totalsInputs.push({ subtotal, discountPercent: pick(discounts), serviceRate: pick(rates), taxRate: pick(rates), rounding });
   }
 }
-for (let i = 0; i < 220; i += 1) {
+for (let i = 0; i < 196; i += 1) {
   totalsInputs.push({
     subtotal: pick([int(1_000), int(100_000), int(5_000_000), int(100) * 500, int(40) * 1_000 + 500]),
     discountPercent: pick(discounts),
@@ -56,10 +57,10 @@ const formatCases = [0, 1, 12, 999, 1_000, 1_001, 22_000, 99_999, 100_000, 1_250
 
 // Harga baris Kasir (apps/web/app/app/pos/page.tsx, addLine dan subtotal): rumus disalin persis dari sana.
 const cartCases = [];
-for (let i = 0; i < 40; i += 1) {
+for (let i = 0; i < 60; i += 1) {
   const lines = Array.from({ length: 1 + int(5) }, () => ({
-    price: pick([0, 5_000, 18_000, 22_000, 25_500, int(100) * 1_000]),
-    modifierPrices: Array.from({ length: int(4) }, () => pick([0, 2_000, 3_000, 5_000, 7_500])),
+    price: pick([0, 5_000, 18_000, 22_000, 25_500, int(100) * 1_000, 1_500.5, 0.1, 12_345.67]),
+    modifierPrices: Array.from({ length: int(4) }, () => pick([0, 2_000, 3_000, 5_000, 7_500, 0.2, 2_500.25])),
     quantity: 1 + int(12),
   }));
   const unitPrices = lines.map((line) => line.price + line.modifierPrices.reduce((total, price) => total + price, 0));
@@ -94,12 +95,12 @@ ${formatCases.map((c) => `        ${num(c.value)} to ${str(c.output)},`).join('\
 
     // tiap baris: harga, harga modifier, jumlah; lalu harga satuan per baris dan subtotal keranjang
     val cart: List<CartCase> = listOf(
-${cartCases.map((c) => `        CartCase(listOf(${c.lines.map((l) => `CartCaseLine(${l.price}L, listOf(${l.modifierPrices.map((p) => `${p}L`).join(', ')}), ${l.quantity})`).join(', ')}), listOf(${c.unitPrices.map((p) => `${p}L`).join(', ')}), ${c.subtotal}L),`).join('\n')}
+${cartCases.map((c) => `        CartCase(listOf(${c.lines.map((l) => `CartCaseLine(${num(l.price)}, listOf(${l.modifierPrices.map(num).join(', ')}), ${l.quantity})`).join(', ')}), listOf(${c.unitPrices.map(num).join(', ')}), ${num(c.subtotal)}),`).join('\n')}
     )
 }
 
-internal data class CartCaseLine(val price: Long, val modifierPrices: List<Long>, val quantity: Int)
-internal data class CartCase(val lines: List<CartCaseLine>, val unitPrices: List<Long>, val subtotal: Long)
+internal data class CartCaseLine(val price: Double, val modifierPrices: List<Double>, val quantity: Int)
+internal data class CartCase(val lines: List<CartCaseLine>, val unitPrices: List<Double>, val subtotal: Double)
 `;
 const target = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../shared/src/commonTest/kotlin/com/ubykasir/pos/core/money/MoneyFixtures.kt');
 writeFileSync(target, out);
