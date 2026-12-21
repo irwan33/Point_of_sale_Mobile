@@ -1,0 +1,74 @@
+package com.ubykasir.pos.data
+
+import io.ktor.http.HttpMethod
+import io.ktor.http.encodeURLPathPart
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+
+/** Endpoint yang dipakai layar staf tahap pertama; path, query, dan body sama dengan apps/web. */
+class PosApi(private val client: ApiClient) {
+    // Login staf (apps/web/components/auth/login-client.tsx, auth-provider.tsx).
+    suspend fun publicStaff(slug: String): List<PublicStaff> = client.get("/public/staff", authenticated = false, slug = slug)
+    suspend fun publicStore(slug: String): PublicStoreResponse = client.get("/public/store", authenticated = false, slug = slug)
+    suspend fun staffLogin(slug: String, staffId: String, pin: String): StaffLoginResponse =
+        client.send(HttpMethod.Post, "/auth/staff/login", StaffLoginBody(staffId, pin), authenticated = false, slug = slug)
+    suspend fun me(): StaffDto = client.get("/auth/me")
+    suspend fun logout() {
+        client.post<JsonElement>("/auth/logout")
+    }
+    suspend fun hasLinkedAccount(): Boolean = client.get<LinkedAccount>("/auth/me/account").linked
+    suspend fun switchTenant(): String = client.post<RedirectBody>("/auth/switch").redirectUrl
+
+    // Shell, Beranda.
+    suspend fun store(): StoreDto = client.get("/store")
+    suspend fun entitlements(): Entitlements = client.get("/entitlements")
+    suspend fun dashboard(): DashboardData = client.get("/dashboard")
+    suspend fun revenue(): RevenueSeries = client.get("/dashboard/revenue")
+    suspend fun topProducts(from: String, to: String): List<TopProductRow> =
+        client.get("/reports/top-products" + buildQuery("limit" to 5, "from" to from, "to" to to))
+    suspend fun serveRequest(requestId: String) {
+        client.post<JsonElement>("/service-requests/${requestId.encodeURLPathPart()}/serve")
+    }
+
+    // Kasir.
+    suspend fun tables(activeOnly: Boolean): List<TableDto> =
+        client.get(if (activeOnly) "/tables?limit=100&active=true" else "/tables?limit=100")
+    suspend fun products(): List<ProductDto> = client.get("/products?limit=100&includeInactive=false")
+    suspend fun createOrder(body: CreateOrderBody): CreatedOrder = client.send(HttpMethod.Post, "/orders", body)
+    suspend fun addItems(orderNo: String, lines: List<OrderLineBody>): OrderDto =
+        client.send(HttpMethod.Post, "${orderPath(orderNo)}/items", AddItemsBody(lines))
+    suspend fun tableOpenOrders(tableId: String): List<OrderSummaryDto> =
+        client.get("/orders" + buildQuery("tableId" to tableId, "paymentStatus" to "UNPAID", "limit" to 10))
+
+    // Pesanan dan Dapur.
+    suspend fun orders(channel: String? = null, status: String? = null, paymentStatus: String? = null): ApiResult<List<OrderSummaryDto>> =
+        client.getResult(
+            "/orders" + buildQuery("page" to 1, "limit" to 100, "channel" to channel, "status" to status, "paymentStatus" to paymentStatus),
+        )
+    suspend fun kitchenOrders(): List<OrderSummaryDto> = client.get("/orders?limit=100")
+    suspend fun order(orderNo: String): OrderDto = client.get(orderPath(orderNo))
+    suspend fun receipt(orderNo: String): ReceiptResponse = client.get("${orderPath(orderNo)}/receipt")
+    suspend fun updateStatus(orderNo: String, status: String): OrderDto =
+        client.send(HttpMethod.Patch, "${orderPath(orderNo)}/status", StatusBody(status, ""))
+    suspend fun confirm(orderNo: String): OrderDto = client.post("${orderPath(orderNo)}/confirm")
+    suspend fun pay(orderNo: String, method: String): OrderDto =
+        client.send(HttpMethod.Post, "${orderPath(orderNo)}/payments", PayBody(method))
+    suspend fun cancel(orderNo: String, reason: String, returnStock: Boolean = false): OrderDto =
+        client.send(HttpMethod.Post, "${orderPath(orderNo)}/cancel", CancelBody(reason.ifEmpty { "Dibatalkan staf" }, returnStock))
+    suspend fun refund(orderNo: String, reason: String): OrderDto =
+        client.send(HttpMethod.Post, "${orderPath(orderNo)}/refund", ReasonBody(reason.ifEmpty { "Refund staf" }))
+    suspend fun updateItem(orderNo: String, itemId: String, quantity: Int, note: String, reason: String): OrderDto =
+        client.send(HttpMethod.Patch, "${orderPath(orderNo)}/items/${itemId.encodeURLPathPart()}", ItemEditBody(quantity, note.trim(), reason.trim()))
+
+    private fun orderPath(orderNo: String) = "/orders/${orderNo.encodeURLPathPart()}"
+}
+
+@Serializable internal data class StaffLoginBody(val staffId: String, val pin: String)
+@Serializable internal data class LinkedAccount(val linked: Boolean = false)
+@Serializable internal data class RedirectBody(val redirectUrl: String = "")
+@Serializable internal data class AddItemsBody(val lines: List<OrderLineBody>)
+@Serializable internal data class StatusBody(val status: String, val note: String)
+@Serializable internal data class PayBody(val method: String)
+@Serializable internal data class CancelBody(val reason: String, val returnStock: Boolean)
+@Serializable internal data class ReasonBody(val reason: String)
+@Serializable internal data class ItemEditBody(val quantity: Int, val note: String, val reason: String)

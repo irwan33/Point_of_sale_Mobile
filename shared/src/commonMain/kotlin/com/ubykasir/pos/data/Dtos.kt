@@ -1,0 +1,377 @@
+package com.ubykasir.pos.data
+
+import kotlinx.serialization.Serializable
+
+// DTO dari apps/web/lib/types.ts dan @pos/shared types (repo POS). Semua field punya default agar field yang
+// hilang tidak menggagalkan satu layar (di web cukup jadi undefined). Uang Double: kolom DB Decimal(14,2).
+
+@Serializable
+data class PaginationMeta(val page: Int = 1, val limit: Int = 0, val total: Int = 0, val totalPages: Int = 0)
+
+@Serializable
+data class StaffDto(
+    val id: String = "",
+    val tenantId: String = "",
+    val name: String = "",
+    val role: String = "",
+    val roleLabel: String = "",
+    val permissions: List<String> = emptyList(),
+    val isActive: Boolean = true,
+    val mustChangePin: Boolean = false,
+    val createdAt: String = "",
+    val updatedAt: String = "",
+)
+
+@Serializable
+data class PublicStaff(val id: String = "", val name: String = "", val role: String = "", val roleLabel: String = "")
+
+@Serializable
+data class OperatingStatus(
+    val isOpen: Boolean = false,
+    val todayCloseTime: String? = null,
+    val nextOpeningText: String? = null,
+)
+
+@Serializable
+data class StoreSettings(
+    val taxName: String = "",
+    val taxRate: Double = 0.0,
+    val serviceRate: Double = 0.0,
+    val rounding: Double = 0.0,
+    val reservationMinutes: Int = 0,
+    val qrPaymentMode: String = "",
+    val autoConfirmQr: Boolean = false,
+    val maxPendingPerTable: Int = 0,
+    val etaStepMinutes: Int = 0,
+    val showEta: Boolean = false,
+    val soundOnNewOrder: Boolean = false,
+    val webEnabled: Boolean = false,
+    val qrEnabled: Boolean = false,
+    val hoursEnabled: Boolean = false,
+    val outletClosed: Boolean = false,
+    val paymentMethods: Map<String, Boolean> = emptyMap(),
+)
+
+@Serializable
+data class ReceiptSettings(
+    val header: String = "",
+    val footer: String = "",
+    val showLogo: Boolean = false,
+    val showAddress: Boolean = false,
+    val showPhone: Boolean = false,
+    val paperWidth: String = "58",
+)
+
+@Serializable
+data class StoreDto(
+    val id: String = "",
+    val name: String = "",
+    val slug: String = "",
+    val tagline: String = "",
+    val address: String = "",
+    val city: String = "",
+    val phone: String = "",
+    val email: String = "",
+    val timezone: String = "",
+    val logoUrl: String? = null,
+    val operatingStatus: OperatingStatus = OperatingStatus(),
+    val settings: StoreSettings = StoreSettings(),
+    val receipt: ReceiptSettings = ReceiptSettings(),
+)
+
+@Serializable
+data class PublicStore(
+    val name: String = "",
+    val slug: String = "",
+    val tagline: String = "",
+    val logoUrl: String? = null,
+    val operatingStatus: OperatingStatus = OperatingStatus(),
+)
+
+@Serializable
+data class PublicStoreResponse(val store: PublicStore = PublicStore())
+
+@Serializable
+data class PlanSummary(val code: String = "", val name: String = "")
+
+@Serializable
+data class Entitlements(
+    val tenantId: String = "",
+    val tenantName: String = "",
+    val tenantSlug: String = "",
+    val status: String = "",
+    val plan: PlanSummary = PlanSummary(),
+    val features: Map<String, Boolean> = emptyMap(),
+    val endsAt: String? = null,
+    val graceEndsAt: String? = null,
+    val suspendedAt: String? = null,
+)
+
+@Serializable
+data class CategoryRef(val id: String = "", val name: String = "")
+
+@Serializable
+data class ModifierDto(val id: String = "", val name: String = "", val price: Double = 0.0, val isActive: Boolean = true)
+
+@Serializable
+data class ProductDto(
+    val id: String = "",
+    val name: String = "",
+    val description: String = "",
+    val category: CategoryRef = CategoryRef(),
+    val price: Double = 0.0,
+    val imageUrl: String = "",
+    val isTracked: Boolean = false,
+    val isActive: Boolean = true,
+    val stockQty: Int? = null,
+    val publishedChannels: Map<String, Boolean> = emptyMap(),
+    val modifiers: List<ModifierDto> = emptyList(),
+    val capacity: Double? = null,
+    val stockStatus: String = "",
+)
+
+@Serializable
+data class OrderItemModifierDto(val id: String = "", val modifierId: String? = null, val name: String = "", val price: Double = 0.0)
+
+@Serializable
+data class OrderItemDto(
+    val id: String = "",
+    val productId: String? = null,
+    val name: String = "",
+    val unitPrice: Double = 0.0,
+    val quantity: Int = 0,
+    val note: String = "",
+    val lineTotal: Double = 0.0,
+    val createdAt: String = "",
+    val modifiers: List<OrderItemModifierDto> = emptyList(),
+)
+
+@Serializable
+data class PaymentDto(
+    val id: String = "",
+    val method: String = "",
+    val methodLabel: String = "",
+    val amount: Double = 0.0,
+    val status: String = "",
+    val statusLabel: String = "",
+    val reference: String? = null,
+    val paidAt: String? = null,
+    val createdAt: String = "",
+)
+
+@Serializable
+data class OrderStatusHistoryDto(
+    val id: String = "",
+    val fromStatus: String? = null,
+    val fromStatusLabel: String? = null,
+    val toStatus: String = "",
+    val toStatusLabel: String = "",
+    val actorName: String = "",
+    val note: String = "",
+    val createdAt: String = "",
+)
+
+@Serializable
+data class OrderDto(
+    val id: String = "",
+    val orderNo: String = "",
+    val channel: String = "",
+    val channelLabel: String = "",
+    val type: String = "",
+    val typeLabel: String = "",
+    val tableId: String? = null,
+    val tableName: String? = null,
+    val customerName: String? = null,
+    val customerPhone: String? = null,
+    val note: String = "",
+    val subtotal: Double = 0.0,
+    val discountPercent: Double = 0.0,
+    val discountAmount: Double = 0.0,
+    val serviceAmount: Double = 0.0,
+    val taxAmount: Double = 0.0,
+    val roundingAmount: Double = 0.0,
+    val total: Double = 0.0,
+    val status: String = "",
+    val statusLabel: String = "",
+    val paymentStatus: String = "",
+    val paymentStatusLabel: String = "",
+    val paymentMethod: String? = null,
+    val paymentMethodLabel: String? = null,
+    val cancelReason: String? = null,
+    val canConfirm: Boolean = false,
+    val canCancel: Boolean = false,
+    val canAdvance: Boolean = false,
+    val nextStatus: String? = null,
+    val nextStatusLabel: String? = null,
+    val createdAt: String = "",
+    val updatedAt: String = "",
+    val confirmedAt: String? = null,
+    val cancelledAt: String? = null,
+    val items: List<OrderItemDto> = emptyList(),
+    val payments: List<PaymentDto> = emptyList(),
+    val statusHistory: List<OrderStatusHistoryDto> = emptyList(),
+)
+
+@Serializable
+data class OrderSummaryDto(
+    val id: String = "",
+    val orderNo: String = "",
+    val channel: String = "",
+    val channelLabel: String = "",
+    val type: String = "",
+    val typeLabel: String = "",
+    val tableName: String? = null,
+    val customerName: String? = null,
+    val customerPhone: String? = null,
+    val total: Double = 0.0,
+    val status: String = "",
+    val statusLabel: String = "",
+    val paymentStatus: String = "",
+    val paymentStatusLabel: String = "",
+    val paymentMethod: String? = null,
+    val paymentMethodLabel: String? = null,
+    val itemSummary: String = "",
+    val pendingItemSummary: String? = null,
+    val itemCount: Int = 0,
+    val lineCount: Int = 0,
+    val createdAt: String = "",
+)
+
+@Serializable
+data class TableStatus(val code: String = "", val label: String = "")
+
+@Serializable
+data class TableRequest(val id: String = "", val type: String = "", val typeLabel: String = "", val createdAt: String = "")
+
+@Serializable
+data class TableDto(
+    val id: String = "",
+    val name: String = "",
+    val area: String = "",
+    val areaLabel: String = "",
+    val isActive: Boolean = true,
+    val status: TableStatus = TableStatus(),
+    val orderCount: Int = 0,
+    val pendingConfirmationCount: Int = 0,
+    val unpaidTotal: Double = 0.0,
+    val currentOrderCount: Int = 0,
+    val currentTotal: Double = 0.0,
+    val requests: List<TableRequest> = emptyList(),
+)
+
+@Serializable
+data class PaymentMethodCount(val method: String = "", val label: String = "", val count: Int = 0)
+
+@Serializable
+data class DashboardKpis(
+    val revenueToday: Double = 0.0,
+    val paidCount: Int = 0,
+    val activeOrders: Int = 0,
+    val badProducts: Int = 0,
+    val paymentMethods: List<PaymentMethodCount> = emptyList(),
+)
+
+@Serializable
+data class LowIngredient(
+    val id: String = "",
+    val name: String = "",
+    val baseUnit: String = "",
+    val currentStock: Double = 0.0,
+    val minStock: Double = 0.0,
+)
+
+@Serializable
+data class BadProduct(val id: String = "", val name: String = "", val categoryName: String = "", val reason: String = "")
+
+@Serializable
+data class DashboardServiceRequest(
+    val id: String = "",
+    val tableId: String = "",
+    val tableName: String = "",
+    val type: String = "",
+    val typeLabel: String = "",
+    val createdAt: String = "",
+)
+
+@Serializable
+data class DashboardData(
+    val kpis: DashboardKpis = DashboardKpis(),
+    val activeOrders: List<OrderSummaryDto> = emptyList(),
+    val pendingOrders: List<OrderDto> = emptyList(),
+    val lowIngredients: List<LowIngredient> = emptyList(),
+    val badProducts: List<BadProduct> = emptyList(),
+    val serviceRequests: List<DashboardServiceRequest> = emptyList(),
+)
+
+@Serializable
+data class RevenuePoint(val key: String = "", val label: String = "", val revenue: Double = 0.0, val orderCount: Int = 0)
+
+@Serializable
+data class RevenueSeries(
+    val daily: List<RevenuePoint> = emptyList(),
+    val monthly: List<RevenuePoint> = emptyList(),
+    val totalToday: Double = 0.0,
+    val totalMonth: Double = 0.0,
+    val paidToday: Int = 0,
+)
+
+@Serializable
+data class TopProductRow(val name: String = "", val quantity: Double = 0.0)
+
+@Serializable
+data class ReceiptStore(
+    val name: String = "",
+    val address: String = "",
+    val city: String = "",
+    val phone: String = "",
+    val email: String = "",
+    val logoUrl: String? = null,
+)
+
+@Serializable
+data class ReceiptResponse(
+    val order: OrderDto = OrderDto(),
+    val store: ReceiptStore = ReceiptStore(),
+    val receipt: ReceiptSettings? = null,
+    val printedAt: String = "",
+)
+
+// Login staf dan login akun (email) pemilik/manajer.
+@Serializable
+data class StaffLoginResponse(val token: String = "", val refreshToken: String = "", val staff: StaffDto = StaffDto())
+
+@Serializable
+data class PickerRole(val staffId: String = "", val role: String = "")
+
+@Serializable
+data class PickerTenant(
+    val slug: String = "",
+    val name: String = "",
+    val logoUrl: String? = null,
+    val outlets: Int = 0,
+    val roles: List<PickerRole> = emptyList(),
+)
+
+@Serializable
+data class TenantsResponse(val email: String? = null, val tenants: List<PickerTenant> = emptyList())
+
+@Serializable
+data class CreatedOrder(val order: OrderDto = OrderDto(), val duplicate: Boolean = false)
+
+// Body request, sama dengan yang dikirim web.
+@Serializable
+data class OrderLineBody(val productId: String, val quantity: Int, val modifierIds: List<String>, val note: String)
+
+@Serializable
+data class CreateOrderBody(
+    val idempotencyKey: String,
+    val channel: String = "POS",
+    val type: String,
+    val tableId: String? = null,
+    val onlinePlatform: String? = null,
+    val note: String,
+    val discountPercent: Double,
+    val paymentMethod: String,
+    val complimentReason: String? = null,
+    val lines: List<OrderLineBody>,
+)
