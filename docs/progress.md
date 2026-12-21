@@ -104,7 +104,7 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Penyimpangan dari desain: tanggal ditulis sebelum nama toko (agar tidak terpotong di 360dp); modal awal berupa isian angka mentah, bukan "Rp 300.000"; tombol tutup/buka outlet ditambahkan di header karena tidak ada di desain; semua metode toko ditampilkan (4 kartu → baris kedua); total memakai format web "Rp32.000" tanpa spasi.
 - Belum diuji di perangkat: tombol Simpan (Rina tidak punya izin), laporan periode di ponsel.
 
-## Tahap 3.1: Printer struk Bluetooth (ESC/POS)
+## Tahap 3.1: Printer struk Bluetooth (ESC/POS) (commit 85b3531)
 - Temuan: web tidak mengirim ESC/POS; tombol Cetak memakai `window.print()` (kertas 58mm, globals.css) dan kartu Printer Bluetooth hanya pairing BLE. Keputusan pemilik (2026-12-21): Android lewat Bluetooth Classic SPP, iOS lewat BLE dengan UUID layanan web; printer dipilih di popup Cetak.
 - commonMain `print/`: `EscPos.kt` (struk 32 kolom dari receipt-view.tsx dan closing-receipt.tsx; ESC @, ESC E tebal, hanya ASCII), `PrintService` (pilihan printer disimpan di DataStore `printer.id`/`printer.name`; Cetak tanpa printer membuka pemilih lalu mencetak setelah dipilih), `PrintUi.kt` (baris "Printer Bluetooth · Pilih/Ganti" + modal Pilih printer).
 - `LocalPrintReceipt`/`LocalPrintClosing` dan parameter `App(...)` dihapus; popup Struk dan Cetak Rekap memanggil PrintService.
