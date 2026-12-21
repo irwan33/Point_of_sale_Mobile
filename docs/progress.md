@@ -116,3 +116,11 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Penyimpangan: logo toko tidak dicetak (shortcut di EscPos.kt); karakter non-ASCII ditransliterasi (× → x, · dan − → -, é → e, lainnya ?); jeda tetap 500ms+ setelah kirim (Android) dan 30ms per potongan (iOS).
 - Belum diuji: cetak ke printer fisik (Android dan iOS), seluruh kode iOS (hanya kompilasi, tanpa Xcode).
 - Menunggu pemilik: uji dengan printer thermal 58mm sungguhan; proyek Xcode iOS perlu `NSBluetoothAlwaysUsageDescription` di Info.plist; printer 80mm (48 kolom) belum didukung.
+
+## Tahap 3.2: Ikon aplikasi dan splash screen Android
+- Sumber: `apps/web/app/icon.svg` (kotak #211A15, huruf P #F6EFE3); tidak ada aset baru yang dirancang.
+- Ikon adaptif `mipmap-anydpi-v26/ic_launcher(_round).xml`: latar #211A15, foreground huruf P (viewBox 64 dipetakan ke 72dp area terlihat), lapisan monochrome untuk ikon bertema Android 13+. minSdk 26, jadi tidak perlu PNG per densitas.
+- Splash: Android 12+ memakai `windowSplashScreen*` (latar Lv.canvas #F3F1FB, ikon P di lingkaran #211A15); Android 8-11 memakai `windowBackground` layer-list (canvas + ikon web 96dp). Tanpa dependensi baru (tidak memakai core-splashscreen).
+- Bukti emulator (API 35): tangkapan 0,3 detik setelah start menunjukkan splash; ikon tampil di dock launcher.
+- Tes: tidak ada logika baru; build debug lulus.
+- Belum: ikon/splash iOS (belum ada proyek Xcode); splash Android 8-11 belum dilihat di emulator.
