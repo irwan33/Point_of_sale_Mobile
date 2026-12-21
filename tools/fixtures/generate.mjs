@@ -2,7 +2,7 @@
 // supaya port Kotlin dites terhadap nilai web yang sebenarnya.
 // Pakai: node --experimental-strip-types --no-warnings tools/fixtures/generate.mjs <path-repo-POS>
 import { execSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -68,6 +68,14 @@ for (let i = 0; i < 60; i += 1) {
   cartCases.push({ lines, unitPrices, subtotal });
 }
 
+// Input diskon Kasir (pos/page.tsx, tombol "Diskon %"): rumus disalin persis. Input type=number hanya memberi
+// string angka valid atau "" (browser), jadi kasusnya dibatasi ke bentuk itu.
+const discountCases = ['', '0', '10', '12.5', '100', '150', '-5', '007', '1e1', '12.', '.5', '33.3333', '99.99', '0.1', '2.50', '1e2', '5e-1']
+  .map((input) => { const next = Math.max(0, Math.min(100, Number(input) || 0)); return { input, value: next, text: String(next) }; });
+// Refund saat ubah item (orders/page.tsx, ItemEditModal): paid ? order.total - updated.total : 0.
+const refundCases = [[true, 50_000, 28_000], [true, 25_500.5, 0.3], [true, 0.3, 0.1], [false, 50_000, 28_000], [true, 28_000, 50_000], [true, 104_000, 104_000]]
+  .map(([paid, before, after]) => ({ paid, before, after, refund: paid ? before - after : 0 }));
+
 const num = (value) => {
   if (Object.is(value, -0)) return '-0.0';
   return Number.isInteger(value) ? `${value}.0` : `${value}`;
@@ -89,6 +97,16 @@ ${totals.map(({ input: i, output: o }) => `        doubleArrayOf(${[i.subtotal, 
 ${roundToCases.map((c) => `        doubleArrayOf(${num(c.value)}, ${num(c.step)}, ${num(c.output)}),`).join('\n')}
     )
 
+    // input, nilai diskon, teks yang ditampilkan ulang
+    val discountInputs: List<Triple<String, Double, String>> = listOf(
+${discountCases.map((c) => `        Triple(${str(c.input)}, ${num(c.value)}, ${str(c.text)}),`).join('\n')}
+    )
+
+    // sudah dibayar, total sebelum, total sesudah -> refund
+    val itemRefunds: List<Pair<Triple<Boolean, Double, Double>, Double>> = listOf(
+${refundCases.map((c) => `        Triple(${c.paid}, ${num(c.before)}, ${num(c.after)}) to ${num(c.refund)},`).join('\n')}
+    )
+
     val formatIDR: List<Pair<Double, String>> = listOf(
 ${formatCases.map((c) => `        ${num(c.value)} to ${str(c.output)},`).join('\n')}
     )
@@ -104,7 +122,7 @@ internal data class CartCase(val lines: List<CartCaseLine>, val unitPrices: List
 `;
 const target = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../shared/src/commonTest/kotlin/com/ubykasir/pos/core/money/MoneyFixtures.kt');
 writeFileSync(target, out);
-const moneyCount = (`totals ${totals.length}, roundTo ${roundToCases.length}, formatIDR ${formatCases.length}, cart ${cartCases.length} `);
+const moneyCount = (`discount ${discountCases.length}, refund ${refundCases.length}, totals ${totals.length}, roundTo ${roundToCases.length}, formatIDR ${formatCases.length}, cart ${cartCases.length} `);
 
 // Konstanta domain yang dipakai layar staf.
 const constants = path.join(posRepo, 'packages/shared/src/constants');
@@ -159,3 +177,36 @@ ${Object.entries(listMaps).map(([k, v]) => `        ${str(k)} to ${kMap(v)},`).j
 const domainTarget = path.resolve(path.dirname(target), '../model/DomainFixtures.kt');
 writeFileSync(domainTarget, domainOut);
 console.log(`${moneyCount}; domain lists ${Object.keys(lists).length}, maps ${Object.keys(maps).length + Object.keys(listMaps).length}`);
+
+// Format tanggal/jam id-ID (apps/web/lib/format.ts). Web memakai zona waktu perangkat; fixture dibuat untuk dua zona.
+const format = await import(pathToFileURL(path.join(posRepo, 'apps/web/lib/format.ts')).href);
+const instants = [
+  '2026-12-21T07:30:00.000Z', '2026-12-17T15:53:00Z', '2026-01-01T00:00:00Z', '2026-12-31T16:59:59Z', '2026-12-31T17:00:00Z',
+  '2026-02-28T23:05:09Z', '2026-03-09T03:04:05Z', '2026-05-15T12:00:00Z', '2026-08-17T17:45:00Z', '2026-10-05T09:09:00Z',
+  '2026-06-30T23:59:59.999Z', '2026-11-11T11:11:11Z',
+];
+const dateCases = [];
+for (const zone of ['Asia/Jakarta', 'Asia/Makassar', 'UTC']) {
+  process.env.TZ = zone;
+  for (const iso of instants) {
+    dateCases.push({ zone, iso, dateTime: format.formatDateTime(iso), time: format.formatTime(iso), date: format.formatDate(iso) });
+  }
+}
+const initialsCases = ['Kopi Sore', 'kopi', '  Warung   Makan Bu Sri ', '', '   ', 'élan vital', 'a b c'].map((name) => ({ name, out: format.initials(name) }));
+const formatOut = `// DIBUAT OTOMATIS oleh tools/fixtures/generate.mjs dari repo POS commit ${posCommit}. Jangan diedit manual.
+package com.ubykasir.pos.core.format
+
+internal object FormatFixtures {
+    // zona, waktu ISO, formatDateTime, formatTime, formatDate
+    val dates: List<List<String>> = listOf(
+${dateCases.map((c) => `        listOf(${[c.zone, c.iso, c.dateTime, c.time, c.date].map(str).join(', ')}),`).join('\n')}
+    )
+    val initials: List<Pair<String, String>> = listOf(
+${initialsCases.map((c) => `        ${str(c.name)} to ${str(c.out)},`).join('\n')}
+    )
+}
+`;
+const formatTarget = path.resolve(path.dirname(target), '../format/FormatFixtures.kt');
+mkdirSync(path.dirname(formatTarget), { recursive: true });
+writeFileSync(formatTarget, formatOut);
+console.log(`format dates ${dateCases.length}, initials ${initialsCases.length}`);

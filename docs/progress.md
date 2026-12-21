@@ -35,3 +35,12 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Total tes: MoneyTest 5, DomainTest 3, DataTest 9 = 17 lolos.
 - Belum dites: `AndroidSecureStore` (butuh Android Keystore, jadi perlu tes di emulator; direncanakan di tahap UI) dan `KeychainSecureStore` (butuh Xcode).
 - Tidak dibawa: tombol simulasi `/dev/simulate/*` di Beranda (alat pengembangan).
+
+## Tahap 2.4a: Format, status query, uang tambahan
+
+- Format tanggal dan jam (`apps/web/lib/format.ts`): web memakai zona waktu perangkat (Intl tanpa `timeZone`), jadi port juga memakai zona perangkat. Ini mengoreksi rencana yang menyebut `Asia/Jakarta`. Fixture dibuat dengan menjalankan `format.ts` asli di Node untuk tiga zona (Asia/Jakarta, Asia/Makassar, UTC): 36 kasus `formatDateTime`/`formatTime`/`formatDate` (mis. "17 Des, 22.53", "Kamis, 1 Januari") dan 7 kasus `initials`. Library baru: kotlinx-datetime 0.8.0 (0.9.0 baru 3 hari).
+- `Query` meniru React Query dengan pengaturan web (`app/providers.tsx`): data segar 10 detik, gagal diulang sekali setelah 1 detik, tanpa muat ulang saat fokus; polling hanya selama layar diamati; saat gagal data lama tetap tampil dengan error. QueryTest 3.
+- Uang tambahan, tes dulu: input "Diskon %" Kasir (`Math.max(0, Math.min(100, Number(input) || 0))` dan `String(next)`, 17 kasus termasuk "", "150", "-5", "1e1", "12.", ".5") dan refund ubah item (`total lama - total baru` bila lunas, 6 kasus termasuk 0,3 - 0,1 = 0,19999999999999998). Bukti gagal dulu: 3 "Unresolved reference" sebelum port.
+- Library baru untuk tahap ViewModel: lifecycle-viewmodel JetBrains 2.11.0, Koin 4.2.2.
+- Keputusan pemilik tambahan dicatat di MIGRATION_PLAN.md bagian 11 (kode toko diisi sekali; layar yang belum diport dibuka versi web).
+- Total tes: MoneyTest 7, DomainTest 3, DataTest 9, FormatTest 5, QueryTest 3 = 27 lolos.

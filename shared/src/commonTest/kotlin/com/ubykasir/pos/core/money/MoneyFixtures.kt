@@ -473,6 +473,37 @@ internal object MoneyFixtures {
         doubleArrayOf(499.5, 1000.0, 0.0),
     )
 
+    // input, nilai diskon, teks yang ditampilkan ulang
+    val discountInputs: List<Triple<String, Double, String>> = listOf(
+        Triple("", 0.0, "0"),
+        Triple("0", 0.0, "0"),
+        Triple("10", 10.0, "10"),
+        Triple("12.5", 12.5, "12.5"),
+        Triple("100", 100.0, "100"),
+        Triple("150", 100.0, "100"),
+        Triple("-5", 0.0, "0"),
+        Triple("007", 7.0, "7"),
+        Triple("1e1", 10.0, "10"),
+        Triple("12.", 12.0, "12"),
+        Triple(".5", 0.5, "0.5"),
+        Triple("33.3333", 33.3333, "33.3333"),
+        Triple("99.99", 99.99, "99.99"),
+        Triple("0.1", 0.1, "0.1"),
+        Triple("2.50", 2.5, "2.5"),
+        Triple("1e2", 100.0, "100"),
+        Triple("5e-1", 0.5, "0.5"),
+    )
+
+    // sudah dibayar, total sebelum, total sesudah -> refund
+    val itemRefunds: List<Pair<Triple<Boolean, Double, Double>, Double>> = listOf(
+        Triple(true, 50000.0, 28000.0) to 22000.0,
+        Triple(true, 25500.5, 0.3) to 25500.2,
+        Triple(true, 0.3, 0.1) to 0.19999999999999998,
+        Triple(false, 50000.0, 28000.0) to 0.0,
+        Triple(true, 28000.0, 50000.0) to -22000.0,
+        Triple(true, 104000.0, 104000.0) to 0.0,
+    )
+
     val formatIDR: List<Pair<Double, String>> = listOf(
         0.0 to "Rp0",
         1.0 to "Rp1",

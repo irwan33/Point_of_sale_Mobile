@@ -53,6 +53,22 @@ class MoneyTest {
     }
 
     @Test
+    fun discountInputMatchesWeb() {
+        MoneyFixtures.discountInputs.forEach { (input, value, text) ->
+            val applied = applyDiscountInput(input)
+            assertSameDouble(value, applied, "diskon '$input'")
+            assertEquals(text, discountText(applied), "teks diskon '$input'")
+        }
+    }
+
+    @Test
+    fun itemEditRefundMatchesWeb() {
+        MoneyFixtures.itemRefunds.forEach { (input, refund) ->
+            assertSameDouble(refund, itemEditRefund(input.first, input.second, input.third), "refund $input")
+        }
+    }
+
+    @Test
     fun fixturesCoverRequiredEdges() {
         assertEquals(300, MoneyFixtures.totals.size)
         assertTrue(MoneyFixtures.formatIDR.any { it.second == "Rp-0" })
