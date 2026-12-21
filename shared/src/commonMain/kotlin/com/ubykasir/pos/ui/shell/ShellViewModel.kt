@@ -27,6 +27,9 @@ val NATIVE_TABS = setOf("home", "pos", "orders", "kds")
 
 fun webUrl(slug: String, path: String) = "https://$slug.${ApiConfig.BASE_DOMAIN}$path"
 
+/** Slug toko yang sedang dibuka, untuk tautan ke versi web. */
+val LocalStoreSlug = androidx.compose.runtime.staticCompositionLocalOf { "" }
+
 /** staff-shell.tsx dan switch-tenant-button.tsx. */
 class ShellViewModel(
     private val staff: StaffDto,

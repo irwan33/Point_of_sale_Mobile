@@ -211,6 +211,7 @@ data class OrderDto(
     val updatedAt: String = "",
     val confirmedAt: String? = null,
     val cancelledAt: String? = null,
+    val reservationExpiresAt: String? = null,
     val items: List<OrderItemDto> = emptyList(),
     val payments: List<PaymentDto> = emptyList(),
     val statusHistory: List<OrderStatusHistoryDto> = emptyList(),
@@ -283,6 +284,7 @@ data class LowIngredient(
     val currentStock: Double = 0.0,
     val minStock: Double = 0.0,
     val available: Double = 0.0,
+    val statusLabel: String = "",
 )
 
 @Serializable
@@ -321,7 +323,7 @@ data class RevenueSeries(
 )
 
 @Serializable
-data class TopProductRow(val name: String = "", val quantity: Double = 0.0)
+data class TopProductRow(val name: String = "", val quantity: Double = 0.0, val revenue: Double = 0.0, val imageUrl: String = "")
 
 @Serializable
 data class ReceiptStore(

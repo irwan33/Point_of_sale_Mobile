@@ -67,6 +67,7 @@ class MoneyTest {
             val stats = revenueStats(case.revenues, case.revenueToday, case.paidCount)
             assertSameDouble(case.today, stats.today, "hari ini #$index")
             assertEquals(case.change, stats.change, "perubahan #$index")
+            assertSameDouble(case.best, stats.best, "tertinggi #$index")
             assertSameDouble(case.bestPercent, stats.bestPercent, "persen terbaik #$index")
             assertSameDouble(case.average, stats.average, "rata-rata #$index")
         }

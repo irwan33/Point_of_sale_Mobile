@@ -84,7 +84,7 @@ const revenueStats = (daily, revenueToday, paidCount) => {
   const best = Math.max(today, ...daily.map((point) => point.revenue));
   const bestPercent = best > 0 ? Math.round((today / best) * 100) : 0;
   const average = paidCount > 0 ? Math.round(revenueToday / paidCount) : 0;
-  return { today, change, bestPercent, average };
+  return { today, change, best, bestPercent, average };
 };
 const statsCases = [
   [[], 0, 0], [[], 150_000, 3], [[100_000], 100_000, 4], [[80_000, 100_000], 100_000, 7], [[100_000, 80_000], 80_000, 3],
@@ -113,9 +113,9 @@ ${totals.map(({ input: i, output: o }) => `        doubleArrayOf(${[i.subtotal, 
 ${roundToCases.map((c) => `        doubleArrayOf(${num(c.value)}, ${num(c.step)}, ${num(c.output)}),`).join('\n')}
     )
 
-    // omzet harian, omzet hari ini (kpi), jumlah lunas -> hari ini, perubahan % (null), % hari terbaik, rata-rata
+    // omzet harian, omzet hari ini (kpi), jumlah lunas -> hari ini, perubahan % (null), tertinggi, % hari terbaik, rata-rata
     val revenueStats: List<RevenueStatsCase> = listOf(
-${statsCases.map((c) => `        RevenueStatsCase(listOf(${c.revenues.map(num).join(', ')}), ${num(c.revenueToday)}, ${c.paidCount}, ${num(c.out.today)}, ${c.out.change === null ? 'null' : num(c.out.change)}, ${num(c.out.bestPercent)}, ${num(c.out.average)}),`).join('\n')}
+${statsCases.map((c) => `        RevenueStatsCase(listOf(${c.revenues.map(num).join(', ')}), ${num(c.revenueToday)}, ${c.paidCount}, ${num(c.out.today)}, ${c.out.change === null ? 'null' : num(c.out.change)}, ${num(c.out.best)}, ${num(c.out.bestPercent)}, ${num(c.out.average)}),`).join('\n')}
     )
 
     // input, nilai diskon, teks yang ditampilkan ulang
@@ -138,7 +138,7 @@ ${cartCases.map((c) => `        CartCase(listOf(${c.lines.map((l) => `CartCaseLi
     )
 }
 
-internal data class RevenueStatsCase(val revenues: List<Double>, val revenueToday: Double, val paidCount: Int, val today: Double, val change: Double?, val bestPercent: Double, val average: Double)
+internal data class RevenueStatsCase(val revenues: List<Double>, val revenueToday: Double, val paidCount: Int, val today: Double, val change: Double?, val best: Double, val bestPercent: Double, val average: Double)
 internal data class CartCaseLine(val price: Double, val modifierPrices: List<Double>, val quantity: Int)
 internal data class CartCase(val lines: List<CartCaseLine>, val unitPrices: List<Double>, val subtotal: Double)
 `;

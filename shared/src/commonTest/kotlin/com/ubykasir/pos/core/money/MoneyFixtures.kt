@@ -473,20 +473,20 @@ internal object MoneyFixtures {
         doubleArrayOf(499.5, 1000.0, 0.0),
     )
 
-    // omzet harian, omzet hari ini (kpi), jumlah lunas -> hari ini, perubahan % (null), % hari terbaik, rata-rata
+    // omzet harian, omzet hari ini (kpi), jumlah lunas -> hari ini, perubahan % (null), tertinggi, % hari terbaik, rata-rata
     val revenueStats: List<RevenueStatsCase> = listOf(
-        RevenueStatsCase(listOf(), 0.0, 0, 0.0, null, 0.0, 0.0),
-        RevenueStatsCase(listOf(), 150000.0, 3, 150000.0, null, 100.0, 50000.0),
-        RevenueStatsCase(listOf(100000.0), 100000.0, 4, 100000.0, null, 100.0, 25000.0),
-        RevenueStatsCase(listOf(80000.0, 100000.0), 100000.0, 7, 100000.0, 25.0, 100.0, 14286.0),
-        RevenueStatsCase(listOf(100000.0, 80000.0), 80000.0, 3, 80000.0, -20.0, 80.0, 26667.0),
-        RevenueStatsCase(listOf(0.0, 50000.0), 50000.0, 1, 50000.0, null, 100.0, 50000.0),
-        RevenueStatsCase(listOf(120000.0, 90000.0, 105000.0), 105000.0, 6, 105000.0, 17.0, 88.0, 17500.0),
-        RevenueStatsCase(listOf(33333.5, 66667.25), 66667.25, 3, 66667.25, 100.0, 100.0, 22222.0),
-        RevenueStatsCase(listOf(100000.0, 50250.0), 50250.0, 2, 50250.0, -50.0, 50.0, 25125.0),
-        RevenueStatsCase(listOf(200000.0, 0.0), 0.0, 0, 0.0, -100.0, 0.0, 0.0),
-        RevenueStatsCase(listOf(1.0, 3.0), 3.0, 2, 3.0, 200.0, 100.0, 2.0),
-        RevenueStatsCase(listOf(3.0, 1.0), 1.0, 1, 1.0, -67.0, 33.0, 1.0),
+        RevenueStatsCase(listOf(), 0.0, 0, 0.0, null, 0.0, 0.0, 0.0),
+        RevenueStatsCase(listOf(), 150000.0, 3, 150000.0, null, 150000.0, 100.0, 50000.0),
+        RevenueStatsCase(listOf(100000.0), 100000.0, 4, 100000.0, null, 100000.0, 100.0, 25000.0),
+        RevenueStatsCase(listOf(80000.0, 100000.0), 100000.0, 7, 100000.0, 25.0, 100000.0, 100.0, 14286.0),
+        RevenueStatsCase(listOf(100000.0, 80000.0), 80000.0, 3, 80000.0, -20.0, 100000.0, 80.0, 26667.0),
+        RevenueStatsCase(listOf(0.0, 50000.0), 50000.0, 1, 50000.0, null, 50000.0, 100.0, 50000.0),
+        RevenueStatsCase(listOf(120000.0, 90000.0, 105000.0), 105000.0, 6, 105000.0, 17.0, 120000.0, 88.0, 17500.0),
+        RevenueStatsCase(listOf(33333.5, 66667.25), 66667.25, 3, 66667.25, 100.0, 66667.25, 100.0, 22222.0),
+        RevenueStatsCase(listOf(100000.0, 50250.0), 50250.0, 2, 50250.0, -50.0, 100000.0, 50.0, 25125.0),
+        RevenueStatsCase(listOf(200000.0, 0.0), 0.0, 0, 0.0, -100.0, 200000.0, 0.0, 0.0),
+        RevenueStatsCase(listOf(1.0, 3.0), 3.0, 2, 3.0, 200.0, 3.0, 100.0, 2.0),
+        RevenueStatsCase(listOf(3.0, 1.0), 1.0, 1, 1.0, -67.0, 3.0, 33.0, 1.0),
     )
 
     // input, nilai diskon, teks yang ditampilkan ulang
@@ -615,6 +615,6 @@ internal object MoneyFixtures {
     )
 }
 
-internal data class RevenueStatsCase(val revenues: List<Double>, val revenueToday: Double, val paidCount: Int, val today: Double, val change: Double?, val bestPercent: Double, val average: Double)
+internal data class RevenueStatsCase(val revenues: List<Double>, val revenueToday: Double, val paidCount: Int, val today: Double, val change: Double?, val best: Double, val bestPercent: Double, val average: Double)
 internal data class CartCaseLine(val price: Double, val modifierPrices: List<Double>, val quantity: Int)
 internal data class CartCase(val lines: List<CartCaseLine>, val unitPrices: List<Double>, val subtotal: Double)

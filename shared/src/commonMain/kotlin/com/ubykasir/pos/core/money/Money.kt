@@ -88,7 +88,7 @@ fun discountText(value: Double): String = jsNumberString(value)
 /** Refund saat ubah item pesanan lunas (orders/page.tsx, ItemEditModal): total lama dikurangi total baru. */
 fun itemEditRefund(paid: Boolean, totalBefore: Double, totalAfter: Double): Double = if (paid) totalBefore - totalAfter else 0.0
 
-data class RevenueStats(val today: Double, val change: Double?, val bestPercent: Double, val average: Double)
+data class RevenueStats(val today: Double, val change: Double?, val best: Double, val bestPercent: Double, val average: Double)
 
 /** Kartu omzet Beranda (home/page.tsx, RevenueOverview): perubahan dari kemarin, % hari terbaik, rata-rata transaksi. */
 fun revenueStats(dailyRevenues: List<Double>, revenueToday: Double, paidCount: Int): RevenueStats {
@@ -98,5 +98,5 @@ fun revenueStats(dailyRevenues: List<Double>, revenueToday: Double, paidCount: I
     val best = (listOf(today) + dailyRevenues).fold(Double.NEGATIVE_INFINITY) { acc, value -> max(acc, value) }
     val bestPercent = if (best > 0) jsRound((today / best) * 100) else 0.0
     val average = if (paidCount > 0) jsRound(revenueToday / paidCount) else 0.0
-    return RevenueStats(today, change, bestPercent, average)
+    return RevenueStats(today, change, best, bestPercent, average)
 }

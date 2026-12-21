@@ -131,6 +131,8 @@ data class AccountLoginState(
     val pickerError: String = "",
     val expired: Boolean = false,
     val done: Boolean = false,
+    /** Usaha yang sedang dibuka saat "Ganti usaha" (badge "Saat ini"). */
+    val current: String? = null,
 )
 
 /** Login akun pemilik/manajer: account-login.tsx, code-step.tsx, tenant-picker.tsx. */
@@ -219,7 +221,8 @@ class AccountLoginViewModel(private val auth: AccountAuth) : ViewModel() {
     }
 
     /** Dipanggil juga dari "Ganti usaha" (cookie pemilih usaha sudah terpasang lewat AccountAuth.resume). */
-    fun openPicker() {
+    fun openPicker(current: String? = null) {
+        _state.update { it.copy(current = current) }
         viewModelScope.launch {
             try {
                 val response = auth.tenants()
@@ -231,9 +234,9 @@ class AccountLoginViewModel(private val auth: AccountAuth) : ViewModel() {
                         tenant = initial, staffId = initial?.roles?.singleOrNull()?.staffId, pin = "",
                     )
                 }
-            } catch (error: Exception) {
-                val expired = error is ApiException && error.status == 401
-                _state.update { it.copy(step = AccountStep.PICKER, submitting = false, expired = expired, pickerError = if (expired) "" else apiErrorMessage(error)) }
+            } catch (_: Exception) {
+                // pilih-tenant/page.tsx: daftar usaha gagal dimuat apa pun sebabnya = sesi pemilihan berakhir.
+                _state.update { it.copy(step = AccountStep.PICKER, submitting = false, expired = true) }
             }
         }
     }

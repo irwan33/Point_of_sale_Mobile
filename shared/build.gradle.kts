@@ -41,6 +41,10 @@ kotlin {
             implementation(libs.kotlinx.datetime)
             implementation(libs.lifecycle.viewmodel)
             implementation(libs.koin.core)
+            implementation(libs.lifecycle.viewmodel.compose)
+            implementation(libs.compose.components.resources)
+            implementation(libs.coil.compose)
+            implementation(libs.coil.network.ktor3)
         }
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
@@ -54,4 +58,9 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "com.ubykasir.pos.resources"
+    publicResClass = false
 }

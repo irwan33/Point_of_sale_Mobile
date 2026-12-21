@@ -107,8 +107,18 @@ class PosViewModel(
     val store = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("store"), invalidations = invalidations) { api.store() }
     val entitlements = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("entitlements"), invalidations = invalidations) { api.entitlements() }
     val products = Query(viewModelScope, intervalMs = 20_000, now = now::millis, keys = setOf("products"), invalidations = invalidations) { api.products() }
+    /** Gagal memuat meja karena fitur tidak ada di paket (isFeatureNotInPlanError di web). */
+    private val _tablesNotInPlan = MutableStateFlow(false)
+    val tablesNotInPlan: StateFlow<Boolean> = _tablesNotInPlan
+
     val tables = Query(viewModelScope, now = now::millis, keys = setOf("tables"), invalidations = invalidations) {
-        if (qrEnabled) api.tables(activeOnly = true) else emptyList()
+        if (!qrEnabled) return@Query emptyList()
+        try {
+            api.tables(activeOnly = true).also { _tablesNotInPlan.value = false }
+        } catch (error: ApiException) {
+            _tablesNotInPlan.value = error.code == "fitur_tidak_tersedia"
+            throw error
+        }
     }
 
     /** Meja yang masih punya open order: item baru masuk ke pesanan itu, bukan nomor baru. */

@@ -22,6 +22,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import kotlin.time.Clock
 
 /** Jumlah per tab ringkas Beranda (home/page.tsx tabCounts). */
 fun homeTabCounts(data: DashboardData?): Map<String, Int> = mapOf(
@@ -75,6 +78,15 @@ class HomeViewModel(
     val revenue = query("dashboard", intervalMs = 60_000) { api.revenue() }
     val businesses = query("dashboard", intervalMs = 60_000) { api.businesses() }
     val entitlements = query("entitlements", staleMs = 30_000) { api.entitlements() }
+
+    /** Tab "Meja" di tampilan Tab ringkas (hanya dimuat saat tab itu tampil). */
+    val tables = query("tables") { api.tables(activeOnly = false) }
+
+    // shortcut: tanggal hari ini dari zona waktu perangkat, bukan zona toko (sama dengan web).
+    val topProducts = query("reports", staleMs = 60_000) {
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
+        api.topProducts(today, today)
+    }
 
     // Kartu langkah awal hanya untuk pemilik; query disesuaikan fitur stok bahan ('inv').
     private fun inventory(e: Entitlements) = e.features["inv"] == true
