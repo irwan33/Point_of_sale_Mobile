@@ -23,10 +23,18 @@ import io.ktor.client.engine.HttpClientEngine
 import org.koin.dsl.module
 
 /** Bagian yang berbeda per platform: mesin HTTP, penyimpanan token aman, lokasi berkas preferensi. */
-class PlatformDeps(val engine: HttpClientEngine, val secureStore: SecureStore, val preferencesPath: String)
+class PlatformDeps(val engine: HttpClientEngine, val secureStore: SecureStore, val preferencesPath: String, val printers: com.ubykasir.pos.print.Printers)
 
 fun appModule(platform: PlatformDeps) = module {
-    single { Session(platform.secureStore, createPreferences(platform.preferencesPath)) }
+    // Satu DataStore per berkas: dipakai bersama sesi dan pilihan printer.
+    single { createPreferences(platform.preferencesPath) }
+    single { Session(platform.secureStore, get()) }
+    single {
+        com.ubykasir.pos.print.PrintService(
+            platform.printers, get(), get(),
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default),
+        )
+    }
     single { PosApi(ApiClient(platform.engine, get())) }
     single { AccountAuth(platform.engine, get()) }
     single { Toasts() }

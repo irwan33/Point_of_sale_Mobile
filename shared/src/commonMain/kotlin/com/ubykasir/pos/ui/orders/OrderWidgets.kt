@@ -40,6 +40,10 @@ import com.ubykasir.pos.core.format.formatDateTime
 import com.ubykasir.pos.core.model.Domain
 import com.ubykasir.pos.core.money.formatIDR
 import com.ubykasir.pos.data.ReceiptResponse
+import com.ubykasir.pos.print.PrinterRow
+import com.ubykasir.pos.print.escPos
+import com.ubykasir.pos.print.receiptLines
+import com.ubykasir.pos.print.rememberPrintService
 import com.ubykasir.pos.ui.components.Badge
 import com.ubykasir.pos.ui.components.BadgeTone
 import com.ubykasir.pos.ui.components.ButtonSize
@@ -81,8 +85,6 @@ fun tableStatusTone(code: String): BadgeTone = when (code) {
     else -> BadgeTone.DEFAULT
 }
 
-/** Cetak struk; diisi fitur printer Bluetooth di tiap platform. */
-val LocalPrintReceipt = compositionLocalOf<(ReceiptResponse) -> Unit> { {} }
 
 @Composable
 fun OrderStatusBadges(status: String, statusLabel: String, paymentStatus: String, paymentStatusLabel: String) {
@@ -167,11 +169,16 @@ fun ReceiptView(data: ReceiptResponse) {
 @Composable
 fun ReceiptModal(vm: OrderDetailViewModel, onClose: () -> Unit) {
     val receipt by vm.receipt.state.collectAsState()
-    val print = LocalPrintReceipt.current
+    val printer = rememberPrintService()
+    val printing = printer.state.collectAsState().value.printing
     PosModal(onClose, title = "Struk", maxWidth = 384.dp, footer = {
         PosButton("Tutup", onClose, Modifier.weight(1f), variant = ButtonVariant.GHOST)
-        PosButton("Cetak", { receipt.data?.let(print) }, Modifier.weight(1f), variant = ButtonVariant.DARK, enabled = receipt.data != null)
+        PosButton(
+            if (printing) "Mencetak..." else "Cetak", { receipt.data?.let { printer.print(escPos(receiptLines(it))) } }, Modifier.weight(1f),
+            variant = ButtonVariant.DARK, enabled = receipt.data != null && !printing,
+        )
     }) {
+        PrinterRow(printer)
         when {
             receipt.isLoading -> LoadingState("Menyiapkan struk...")
             receipt.isError -> ErrorState(description = receipt.error)

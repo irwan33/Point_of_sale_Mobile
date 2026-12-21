@@ -251,9 +251,14 @@ class AppModuleTest {
             override fun get(key: String): String? = null
             override fun put(key: String, value: String?) {}
         }
+        val printers = object : com.ubykasir.pos.print.Printers {
+            override val pairHint = ""
+            override suspend fun list() = emptyList<com.ubykasir.pos.print.PrinterDevice>()
+            override suspend fun send(id: String, bytes: ByteArray) {}
+        }
         val path = (okio.FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "di-${kotlin.random.Random.nextLong()}.preferences_pb").toString()
         val koin = org.koin.core.context.startKoin {
-            modules(com.ubykasir.pos.di.appModule(com.ubykasir.pos.di.PlatformDeps(io.ktor.client.engine.mock.MockEngine { error("tanpa jaringan") }, secure, path)))
+            modules(com.ubykasir.pos.di.appModule(com.ubykasir.pos.di.PlatformDeps(io.ktor.client.engine.mock.MockEngine { error("tanpa jaringan") }, secure, path, printers)))
         }.koin
         try {
             koin.verifyResolvable()
@@ -273,5 +278,6 @@ class AppModuleTest {
         get<com.ubykasir.pos.ui.orders.OrderDetailViewModel> { org.koin.core.parameter.parametersOf("POS-1") }
         get<com.ubykasir.pos.ui.kds.KdsViewModel>()
         get<com.ubykasir.pos.ui.reports.ReportsViewModel> { org.koin.core.parameter.parametersOf(staff) }
+        get<com.ubykasir.pos.print.PrintService>()
     }
 }

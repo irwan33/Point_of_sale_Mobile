@@ -100,11 +100,13 @@ import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 import com.ubykasir.pos.ui.shell.mainPadding
+import com.ubykasir.pos.print.PrinterRow
+import com.ubykasir.pos.print.closingLines
+import com.ubykasir.pos.print.escPos
+import com.ubykasir.pos.print.rememberPrintService
 
-/** Data struk tutup kasir untuk dicetak ke printer thermal (diisi di tahap perangkat keras). */
+/** Data struk tutup kasir (closing-receipt.tsx), tampil di popup dan dicetak ke printer thermal. */
 data class ClosingPrint(val data: DailyClosing, val store: StoreDto?, val cashier: String, val opening: Double, val counted: Double?, val printedAt: String)
-
-val LocalPrintClosing = compositionLocalOf<(ClosingPrint) -> Unit> { {} }
 
 private val METHOD_ICON = mapOf(
     "QRIS" to "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2",
@@ -259,16 +261,19 @@ fun ReportsScreen(staff: StaffDto, vm: ReportsViewModel, nav: ShellNav) {
 
     val printedAt = state.printedAt
     if (data != null && printedAt != null) {
-        val print = LocalPrintClosing.current
+        val printer = rememberPrintService()
+        val printing = printer.state.collectAsState().value.printing
         val drawer = vm.drawer(data, state)
         val job = ClosingPrint(data, store, staff.name.ifEmpty { "-" }, drawer.opening, drawer.counted, printedAt)
         PosModal(
             vm::closePrint, title = "Cetak Rekap", description = "Laporan tutup kasir format struk thermal.",
             footer = {
                 PosButton("Tutup", vm::closePrint, Modifier.weight(1f), variant = ButtonVariant.GHOST)
-                PosButton("Cetak", { print(job) }, Modifier.weight(1f), variant = ButtonVariant.DARK)
+                PosButton(if (printing) "Mencetak..." else "Cetak", { printer.print(escPos(closingLines(job))) }, Modifier.weight(1f), variant = ButtonVariant.DARK, enabled = !printing)
             },
-        ) { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { ClosingReceipt(job) } }
+        ) {
+            PrinterRow(printer)
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { ClosingReceipt(job) } }
     }
 }
 

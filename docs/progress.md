@@ -103,3 +103,16 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Bukti emulator (Rina): 10 Des: Rp32.000, "1 item terjual · QRIS", QRIS 100% "Rp 32rb", Spanish Latte QRIS; modal 100000 + aktual 100000 → "Sesuai (Rp 0)"; pemilih tanggal terbuka dari subjudul.
 - Penyimpangan dari desain: tanggal ditulis sebelum nama toko (agar tidak terpotong di 360dp); modal awal berupa isian angka mentah, bukan "Rp 300.000"; tombol tutup/buka outlet ditambahkan di header karena tidak ada di desain; semua metode toko ditampilkan (4 kartu → baris kedua); total memakai format web "Rp32.000" tanpa spasi.
 - Belum diuji di perangkat: tombol Simpan (Rina tidak punya izin), laporan periode di ponsel.
+
+## Tahap 3.1: Printer struk Bluetooth (ESC/POS)
+- Temuan: web tidak mengirim ESC/POS; tombol Cetak memakai `window.print()` (kertas 58mm, globals.css) dan kartu Printer Bluetooth hanya pairing BLE. Keputusan pemilik (2026-12-21): Android lewat Bluetooth Classic SPP, iOS lewat BLE dengan UUID layanan web; printer dipilih di popup Cetak.
+- commonMain `print/`: `EscPos.kt` (struk 32 kolom dari receipt-view.tsx dan closing-receipt.tsx; ESC @, ESC E tebal, hanya ASCII), `PrintService` (pilihan printer disimpan di DataStore `printer.id`/`printer.name`; Cetak tanpa printer membuka pemilih lalu mencetak setelah dipilih), `PrintUi.kt` (baris "Printer Bluetooth · Pilih/Ganti" + modal Pilih printer).
+- `LocalPrintReceipt`/`LocalPrintClosing` dan parameter `App(...)` dihapus; popup Struk dan Cetak Rekap memanggil PrintService.
+- androidMain `AndroidPrinters`: perangkat yang sudah dipasangkan (bondedDevices), RFCOMM UUID 00001101; izin BLUETOOTH_CONNECT diminta MainActivity (Android 12+), BLUETOOTH maxSdk 30. iosMain `IosPrinters`: CoreBluetooth, pindai 4 detik, tulis ke karakteristik writable per potongan.
+- DataStore kini satu `single` dipakai Session dan PrintService (satu berkas tidak boleh punya dua DataStore); berkas `ubykasir.preferences_pb` tetap sama.
+- Tes: 53 lulus, 0 gagal (Format 7, ViewModel 14, AppModule 1, Query 3, Data 9, Money 11, Domain 3, EscPos 4, PrintService 1). EscPosTest ditulis dulu dan gagal kompilasi (PrintLine/receiptLines belum ada); PrintServiceTest juga (Printers belum ada).
+- Bukti emulator: popup Cetak Rekap menampilkan "Printer Bluetooth · Belum dipilih · Pilih"; Pilih → dialog izin Nearby devices → Allow → "Pilih printer" dengan petunjuk pasangkan (emulator tidak punya perangkat terpasang). Kode toko tetap ada setelah `adb install -r` (berkas preferences 30 byte).
+- Catatan: aplikasi di emulator ditemukan terpasang baru (firstInstallTime 19:29:00, tepat saat install saya), jadi sempat dicopot di luar sesi ini; setelah masuk ulang, data bertahan saat dipasang ulang.
+- Penyimpangan: logo toko tidak dicetak (shortcut di EscPos.kt); karakter non-ASCII ditransliterasi (× → x, · dan − → -, é → e, lainnya ?); jeda tetap 500ms+ setelah kirim (Android) dan 30ms per potongan (iOS).
+- Belum diuji: cetak ke printer fisik (Android dan iOS), seluruh kode iOS (hanya kompilasi, tanpa Xcode).
+- Menunggu pemilik: uji dengan printer thermal 58mm sungguhan; proyek Xcode iOS perlu `NSBluetoothAlwaysUsageDescription` di Info.plist; printer 80mm (48 kolom) belum didukung.
