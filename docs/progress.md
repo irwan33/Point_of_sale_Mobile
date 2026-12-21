@@ -94,3 +94,12 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Penyimpangan: tanggal ditampilkan dd/mm/yyyy, sedangkan input tanggal Chrome mengikuti lokal perangkat (emulator en-US: 12/21/2026). Pemilih tanggal Material mengikuti bahasa perangkat. "Coba lagi" di laporan periode memuat ulang query, sedangkan web memuat ulang halaman.
 - Belum diuji di perangkat: laporan periode (butuh peran dengan `view_reports`), Simpan Closing dan Tutup/Buka Outlet (mengubah data produksi; hanya dites dengan MockEngine), tampilan tablet, iOS.
 - Total tes: MoneyTest 10, FormatTest 7, ViewModelTest 14, DataTest 9, AppModuleTest 1, QueryTest 3, DomainTest 3 = 47 lolos. Gerbang: test host Android, assembleDebug, kompilasi iOS (arm64 dan simulator) dan tes iOS berhasil.
+
+## Tahap 2.6b: Laporan versi ponsel sesuai desain pemilik
+- Permintaan pemilik: tata letak ponsel mengikuti desain "Html → Body.png"; lebar ≥640dp tetap memakai tata letak web.
+- Berkas baru `ui/reports/ReportsPhone.kt`: header (kembali, judul, tanggal · toko, tutup/buka outlet, cetak), kartu total gradien, kartu metode 3 kolom, daftar item berkartu dengan lencana metode, Rekonsiliasi Kas Tunai, tombol Simpan Closing menempel di bawah (hanya bila `manage_cash_counts`).
+- Uang: `formatCompactIDR` ("Rp 785rb", "Rp 1,48jt") dengan tes `MoneyTest.compactIdrForMethodCards` (10 kasus); tes ditulis dulu dan gagal kompilasi (fungsi belum ada), lalu lulus.
+- Tes: 48 lulus, 0 gagal (Format 7, ViewModel 14, AppModule 1, Query 3, Data 9, Money 11, Domain 3); build Android + kompilasi iOS lulus.
+- Bukti emulator (Rina): 10 Des: Rp32.000, "1 item terjual · QRIS", QRIS 100% "Rp 32rb", Spanish Latte QRIS; modal 100000 + aktual 100000 → "Sesuai (Rp 0)"; pemilih tanggal terbuka dari subjudul.
+- Penyimpangan dari desain: tanggal ditulis sebelum nama toko (agar tidak terpotong di 360dp); modal awal berupa isian angka mentah, bukan "Rp 300.000"; tombol tutup/buka outlet ditambahkan di header karena tidak ada di desain; semua metode toko ditampilkan (4 kartu → baris kedua); total memakai format web "Rp32.000" tanpa spasi.
+- Belum diuji di perangkat: tombol Simpan (Rina tidak punya izin), laporan periode di ponsel.

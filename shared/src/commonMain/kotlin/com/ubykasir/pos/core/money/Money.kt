@@ -61,6 +61,19 @@ fun formatIDR(value: Double): String {
 }
 
 /** Harga satuan baris Kasir: harga produk + harga modifier terpilih (apps/web/app/app/pos/page.tsx, addLine). */
+/** Angka ringkas kartu metode (desain ponsel Laporan): "Rp 785rb", "Rp 1,48jt". */
+fun formatCompactIDR(value: Double): String {
+    val sign = if (value < 0) "-" else ""
+    val v = abs(value)
+    val thousands = jsRound(v / 1000)
+    val body = when {
+        v < 1000 -> jsNumberString(jsRound(v))
+        thousands < 1000 -> "${jsNumberString(thousands)}rb"
+        else -> "${jsNumberString(jsRound(v / 10_000) / 100).replace('.', ',')}jt"
+    }
+    return "Rp $sign$body"
+}
+
 fun lineUnitPrice(price: Double, modifierPrices: List<Double>): Double =
     price + modifierPrices.fold(0.0) { total, modifierPrice -> total + modifierPrice }
 

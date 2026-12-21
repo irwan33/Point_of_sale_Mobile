@@ -110,6 +110,17 @@ class MoneyTest {
         assertTrue(MoneyFixtures.cart.any { case -> case.unitPrices.any { it != kotlin.math.floor(it) } })
     }
 
+    @Test
+    fun compactIdrForMethodCards() {
+        // Kartu metode desain ponsel: "Rp 785rb", "Rp 1,48jt".
+        val cases = listOf(
+            0.0 to "Rp 0", 500.0 to "Rp 500", 785_000.0 to "Rp 785rb", 457_000.0 to "Rp 457rb",
+            999_499.0 to "Rp 999rb", 999_500.0 to "Rp 1jt", 1_480_000.0 to "Rp 1,48jt",
+            12_500_000.0 to "Rp 12,5jt", 2_000_000.0 to "Rp 2jt", -32_000.0 to "Rp -32rb",
+        )
+        cases.forEach { (value, expected) -> assertEquals(expected, formatCompactIDR(value), "nilai $value") }
+    }
+
     // Membedakan 0.0 dan -0.0 seperti Object.is di JavaScript.
     private fun assertSameDouble(expected: Double, actual: Double, message: String) {
         assertTrue(expected.equals(actual), "$message: diharapkan $expected, didapat $actual")

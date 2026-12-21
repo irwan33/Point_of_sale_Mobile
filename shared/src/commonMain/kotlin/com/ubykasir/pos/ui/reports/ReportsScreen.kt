@@ -112,17 +112,17 @@ private val METHOD_ICON = mapOf(
     "CARD" to "M3 6h18v12H3zM3 10h18M7 15h4",
     "COMPLIMENT" to "M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0",
 )
-private val Mint = Color(0xFFD7F0E3)
+internal val Mint = Color(0xFFD7F0E3)
 private val GRID_WEIGHTS = listOf(2.4f, 1f, 0.6f, 1.1f, 1.1f)
 
 @Composable
-private fun Mono(text: String, size: Int, color: Color = Lv.ink, modifier: Modifier = Modifier, align: TextAlign? = null) {
+internal fun Mono(text: String, size: Int, color: Color = Lv.ink, modifier: Modifier = Modifier, align: TextAlign? = null) {
     Text(text, modifier, color, fontSize = fs(size), fontFamily = FontFamily.Monospace, textAlign = align, maxLines = 1)
 }
 
 /** PILL dan DARK_PILL reports/page.tsx. */
 @Composable
-private fun Pill(text: String, icon: String?, dark: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun Pill(text: String, icon: String?, dark: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     Row(
         Modifier.alpha(if (enabled) 1f else 0.6f).then(if (dark) Modifier.liftShadow(CircleShape) else Modifier.softShadow(CircleShape)).clip(CircleShape)
             .background(if (dark) Lv.actionGradient else SolidColor(Lv.surface)).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -177,7 +177,7 @@ fun ReportsScreen(staff: StaffDto, vm: ReportsViewModel, nav: ShellNav) {
         val width = maxWidth
         val sm = width >= 640.dp
         val lg = width >= 1024.dp
-        Column(
+        if (!sm) PhoneReports(vm, nav, store, width) { picking = true } else Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(mainPadding(width)),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -316,7 +316,7 @@ private fun GridRow(modifier: Modifier = Modifier, vararg cells: @Composable Row
     }
 }
 
-private fun Modifier.bottomLine() = drawBehind { drawLine(Lv.line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
+internal fun Modifier.bottomLine() = drawBehind { drawLine(Lv.line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
 
 @Composable
 private fun ItemSales(vm: ReportsViewModel, data: DailyClosing, category: String, sm: Boolean) {
@@ -565,7 +565,7 @@ fun ClosingReceipt(job: ClosingPrint) {
 /** period-reports.tsx */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PeriodReports(vm: ReportsViewModel, sm: Boolean, lg: Boolean) {
+internal fun PeriodReports(vm: ReportsViewModel, sm: Boolean, lg: Boolean) {
     val state by vm.state.collectAsState()
     val entitlements by vm.entitlements.state.collectAsState()
     val inventory = entitlements.data?.features?.get("inv") == true
