@@ -78,7 +78,7 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Belum dilihat: tampilan tablet, peran Pemilik/Manajer/Dapur (Beranda), dan popup pembayaran dengan item di keranjang (perlu menambah item; tidak dikonfirmasi).
 - Total tes tetap 42 lolos; gerbang berhasil.
 
-## Tahap 2.6: Halaman Laporan native
+## Tahap 2.6: Halaman Laporan native (commit c4b4300)
 
 - Atas permintaan pemilik, tab Laporan ("rep") sekarang layar native, tidak lagi dibuka di web. Sumber: `apps/web/app/app/reports/page.tsx`, `closing-receipt.tsx`, `period-reports.tsx`.
 - Uang, tes dulu: rumus laci (modal awal `Number(x) || 0`, tunai diharapkan, selisih, label "Sesuai (Rp 0)"/"Lebih"/"Kurang"), persen kartu metode, Total Closing dengan penyesuaian, angka dan selisih struk (kurang dalam kurung). Fixture dibuat `generate.mjs` dari rumus TS asli: 16 kasus laci, 11 persen, 6 total, 11 angka struk. Bukti gagal dulu: 9 "Unresolved reference" (cashDrawer, cashDifferenceLabel, methodSharePercent, closingTotalAmount, receiptNumber, receiptDifference, formatLongDate, formatStamp, IdCollator).
