@@ -67,6 +67,7 @@ import com.ubykasir.pos.ui.koinViewModel
 import com.ubykasir.pos.ui.shell.ShellNav
 import com.ubykasir.pos.ui.theme.Lv
 import com.ubykasir.pos.ui.theme.fs
+import com.ubykasir.pos.ui.shell.mainPadding
 
 // STATUS_SHORT di orders/page.tsx: warna kapsul per nada.
 private fun pillColors(tone: String): Pair<Color, Color> = when (tone) {
@@ -110,8 +111,7 @@ fun OrdersScreen(staff: StaffDto, vm: OrdersViewModel, nav: ShellNav, openOrderN
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isPhone = maxWidth < 768.dp
         val activeNo = selected ?: if (isPhone) null else orders.firstOrNull()?.orderNo
-        val pad = if (maxWidth >= 1024.dp) 24.dp else if (maxWidth >= 640.dp) 20.dp else 12.dp
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pad), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(mainPadding(maxWidth)), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.padding(end = 12.dp)) {
                     T("Pesanan", 26, weight = FontWeight.Bold, letterSpacing = (-0.025).em)

@@ -62,6 +62,27 @@ class MoneyTest {
     }
 
     @Test
+    fun closingCashDrawerMatchesWeb() {
+        MoneyFixtures.closingCash.forEachIndexed { index, case ->
+            val drawer = cashDrawer(case.cashSales, case.opening, case.counted)
+            assertSameDouble(case.expected, drawer.expected, "diharapkan #$index")
+            assertEquals(case.difference, drawer.difference, "selisih #$index")
+            assertEquals(case.label, drawer.difference?.let(::cashDifferenceLabel), "label #$index")
+            assertEquals(case.receiptOpening, receiptNumber(drawer.opening), "struk modal #$index")
+            assertEquals(case.receiptExpected, receiptNumber(drawer.expected), "struk diharapkan #$index")
+            assertEquals(case.receiptCounted, drawer.counted?.let(::receiptNumber) ?: "-", "struk aktual #$index")
+            assertEquals(case.receiptDifference, receiptDifference(drawer.counted, drawer.expected), "struk selisih #$index")
+        }
+    }
+
+    @Test
+    fun closingSharesTotalsAndReceiptNumbersMatchWeb() {
+        MoneyFixtures.methodShare.forEach { (amount, total, percent) -> assertSameDouble(percent, methodSharePercent(amount, total), "persen $amount/$total") }
+        MoneyFixtures.closingTotal.forEach { (input, total) -> assertSameDouble(total, closingTotalAmount(input.first, input.second, input.third), "total $input") }
+        MoneyFixtures.receiptNumber.forEach { (value, text) -> assertEquals(text, receiptNumber(value), "struk $value") }
+    }
+
+    @Test
     fun revenueStatsMatchWeb() {
         MoneyFixtures.revenueStats.forEachIndexed { index, case ->
             val stats = revenueStats(case.revenues, case.revenueToday, case.paidCount)

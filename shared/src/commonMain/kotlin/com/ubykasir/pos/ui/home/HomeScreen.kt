@@ -93,6 +93,7 @@ import com.ubykasir.pos.ui.koinViewModel
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import com.ubykasir.pos.ui.shell.mainPadding
 
 private val CardShape = RoundedCornerShape(22.dp)
 
@@ -143,7 +144,7 @@ fun HomeScreen(staff: StaffDto, vm: HomeViewModel, nav: ShellNav) {
         val md = width >= 768.dp
         val lg = width >= 1024.dp
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (lg) 24.dp else if (sm) 20.dp else 12.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(mainPadding(maxWidth)),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             when {

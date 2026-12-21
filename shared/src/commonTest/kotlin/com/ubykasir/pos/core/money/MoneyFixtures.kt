@@ -520,6 +520,66 @@ internal object MoneyFixtures {
         Triple(true, 104000.0, 104000.0) to 0.0,
     )
 
+    // kas tunai, modal awal, hitung aktual -> diharapkan, selisih (null), label, struk: diharapkan, aktual, selisih, modal
+    val closingCash: List<ClosingCashCase> = listOf(
+        ClosingCashCase(0.0, "", "", 0.0, null, null, "0", "-", "-", "0"),
+        ClosingCashCase(50000.0, "", "", 50000.0, null, null, "50.000", "-", "-", "0"),
+        ClosingCashCase(50000.0, "100000", "", 150000.0, null, null, "150.000", "-", "-", "100.000"),
+        ClosingCashCase(50000.0, "100000", "150000", 150000.0, 0.0, "Sesuai (Rp 0)", "150.000", "150.000", "0", "100.000"),
+        ClosingCashCase(50000.0, "100000", "149500", 150000.0, -500.0, "Kurang Rp500", "150.000", "149.500", "(500)", "100.000"),
+        ClosingCashCase(50000.0, "100000", "151000.5", 150000.0, 1000.5, "Lebih Rp1.001", "150.000", "151.001", "1.001", "100.000"),
+        ClosingCashCase(28000.5, "0", "28000", 28000.5, -0.5, "Kurang Rp1", "28.001", "28.000", "(1)", "0"),
+        ClosingCashCase(28000.5, "", "28001", 28000.5, 0.5, "Lebih Rp1", "28.001", "28.001", "1", "0"),
+        ClosingCashCase(0.0, "abc", "0", 0.0, 0.0, "Sesuai (Rp 0)", "0", "0", "0", "0"),
+        ClosingCashCase(10000.0, ".", "1e4", 10000.0, 0.0, "Sesuai (Rp 0)", "10.000", "10.000", "0", "0"),
+        ClosingCashCase(10000.0, "-5000", "5000", 5000.0, 0.0, "Sesuai (Rp 0)", "5.000", "5.000", "0", "-5.000"),
+        ClosingCashCase(0.1, "0.2", "0.3", 0.30000000000000004, -5.551115123125783e-17, "Kurang Rp0", "0", "0", "(0)", "0"),
+        ClosingCashCase(1234567.0, "250000", "1484567", 1484567.0, 0.0, "Sesuai (Rp 0)", "1.484.567", "1.484.567", "0", "250.000"),
+        ClosingCashCase(99999.99, "", "99999.49", 99999.99, -0.5, "Kurang Rp1", "100.000", "99.999", "(1)", "0"),
+        ClosingCashCase(32000.0, "007", "32007", 32007.0, 0.0, "Sesuai (Rp 0)", "32.007", "32.007", "0", "7"),
+        ClosingCashCase(0.0, "", ".5", 0.0, 0.5, "Lebih Rp1", "0", "1", "1", "0"),
+    )
+
+    // jumlah metode, total -> persen kartu metode
+    val methodShare: List<DoubleArray> = listOf(
+        doubleArrayOf(0.0, 0.0, 0.0),
+        doubleArrayOf(10.0, 0.0, 0.0),
+        doubleArrayOf(32000.0, 32000.0, 100.0),
+        doubleArrayOf(1.0, 3.0, 33.0),
+        doubleArrayOf(2.0, 3.0, 67.0),
+        doubleArrayOf(1.0, 8.0, 13.0),
+        doubleArrayOf(5.0, 200.0, 3.0),
+        doubleArrayOf(50250.0, 100500.0, 50.0),
+        doubleArrayOf(33333.0, 100000.0, 33.0),
+        doubleArrayOf(0.5, 1.0, 50.0),
+        doubleArrayOf(-100.0, 1000.0, -10.0),
+    )
+
+    // subtotal entri, penyesuaian, kategori Semua -> Total Closing
+    val closingTotal: List<Pair<Triple<List<Double>, Double, Boolean>, Double>> = listOf(
+        Triple(listOf<Double>(), 0.0, true) to 0.0,
+        Triple(listOf<Double>(22000.0, 30000.0), -5000.0, true) to 47000.0,
+        Triple(listOf<Double>(22000.0, 30000.0), -5000.0, false) to 52000.0,
+        Triple(listOf<Double>(0.1, 0.2), 0.3, true) to 0.6000000000000001,
+        Triple(listOf<Double>(25500.25, 1500.5), 0.0, true) to 27000.75,
+        Triple(listOf<Double>(100.0), -100.5, true) to -0.5,
+    )
+
+    // angka struk tutup kasir: Math.round(v).toLocaleString('id-ID')
+    val receiptNumber: List<Pair<Double, String>> = listOf(
+        0.0 to "0",
+        1.0 to "1",
+        999.0 to "999",
+        1000.0 to "1.000",
+        1234567.0 to "1.234.567",
+        0.5 to "1",
+        1.5 to "2",
+        -0.4 to "-0",
+        -0.5 to "-0",
+        -1500.0 to "-1.500",
+        99999.5 to "100.000",
+    )
+
     val formatIDR: List<Pair<Double, String>> = listOf(
         0.0 to "Rp0",
         1.0 to "Rp1",
@@ -615,6 +675,10 @@ internal object MoneyFixtures {
     )
 }
 
+internal data class ClosingCashCase(
+    val cashSales: Double, val opening: String, val counted: String, val expected: Double, val difference: Double?, val label: String?,
+    val receiptExpected: String, val receiptCounted: String, val receiptDifference: String, val receiptOpening: String,
+)
 internal data class RevenueStatsCase(val revenues: List<Double>, val revenueToday: Double, val paidCount: Int, val today: Double, val change: Double?, val best: Double, val bestPercent: Double, val average: Double)
 internal data class CartCaseLine(val price: Double, val modifierPrices: List<Double>, val quantity: Int)
 internal data class CartCase(val lines: List<CartCaseLine>, val unitPrices: List<Double>, val subtotal: Double)

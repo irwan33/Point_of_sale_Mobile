@@ -86,6 +86,7 @@ import com.ubykasir.pos.ui.components.softShadow
 import com.ubykasir.pos.ui.shell.ShellNav
 import com.ubykasir.pos.ui.theme.Lv
 import com.ubykasir.pos.ui.theme.fs
+import com.ubykasir.pos.ui.shell.mainPadding
 
 private val searchIcon = lineIcon("search", "M5 11a6 6 0 1 0 12 0a6 6 0 1 0 -12 0", "m20 20-4.5-4.5", strokeWidth = 2f)
 private const val BAG = "M6 8h12l-1 12H7zM9 8V6a3 3 0 0 1 6 0v2"
@@ -120,7 +121,7 @@ fun PosScreen(staff: StaffDto, vm: PosViewModel, nav: ShellNav, addTo: String?) 
         val isPhone = maxWidth < 768.dp
         val lg = maxWidth >= 1024.dp
         val error = storeState.error ?: productsState.error
-        Column(Modifier.fillMaxSize().padding(if (isPhone && staff.role == "CASHIER") PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp) else PaddingValues(if (lg) 24.dp else if (maxWidth >= 640.dp) 20.dp else 12.dp))) {
+        Column(Modifier.fillMaxSize().padding(mainPadding(maxWidth))) {
             when {
                 storeState.isLoading || productsState.isLoading -> LoadingState("Memuat kasir...")
                 error != null && (storeState.data == null || productsState.data == null) -> ErrorState(description = error) {

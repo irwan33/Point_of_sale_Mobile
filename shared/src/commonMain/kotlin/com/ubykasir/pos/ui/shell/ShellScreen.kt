@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -199,14 +200,19 @@ fun ShellScreen(slug: String, staff: StaffDto, onLogout: () -> Unit, onSwitchTen
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth().background(Lv.canvas)) {
+              androidx.compose.runtime.CompositionLocalProvider(LocalCashierMode provides cashier) {
                 when (current) {
                     "home" -> HomeScreen(staff, koinViewModel<HomeViewModel>("home", staff), nav)
                     "pos" -> PosScreen(staff, koinViewModel<PosViewModel>("pos-${addTo.orEmpty()}", addTo), nav, addTo)
                     "orders" -> OrdersScreen(staff, koinViewModel<OrdersViewModel>("orders"), nav, openOrderNo) { openOrderNo = null }
                     "kds" -> KdsScreen(koinViewModel<KdsViewModel>("kds"), nav)
+                    "rep" -> com.ubykasir.pos.ui.reports.ReportsScreen(staff, koinViewModel<com.ubykasir.pos.ui.reports.ReportsViewModel>("rep", staff), nav)
                 }
+              }
             }
-            if (cashier) {
+            // Di web, menu bawah tetap di dasar layar dan tertutup keyboard; di sini disembunyikan selama keyboard tampil.
+            val imeVisible = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+            if (cashier && !imeVisible) {
                 Column(Modifier.background(Lv.surface).navigationBarsPadding()) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(Lv.line))
                     Row(Modifier.fillMaxWidth()) {

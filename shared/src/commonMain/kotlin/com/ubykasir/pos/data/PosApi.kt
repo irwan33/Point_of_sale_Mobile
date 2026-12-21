@@ -30,6 +30,18 @@ class PosApi(private val client: ApiClient) {
         client.get("/reports/top-products" + buildQuery("limit" to 5, "from" to from, "to" to to))
     suspend fun businesses(): BusinessesRevenue = client.get("/dashboard/businesses")
 
+    // Laporan (apps/web/app/app/reports).
+    suspend fun dailyClosing(date: String): DailyClosing = client.get("/reports/daily-closing?date=$date")
+    suspend fun setOutletOpen(open: Boolean): StoreDto = client.send(HttpMethod.Patch, "/store/outlet", OutletBody(open))
+    suspend fun saveCashCount(body: CashCountBody): JsonElement = client.send(HttpMethod.Post, "/cash-counts", body)
+    suspend fun reportSummary(query: String): ReportSummary = client.get("/reports/summary$query")
+    suspend fun salesByChannel(query: String): List<SalesByChannelRow> = client.get("/reports/sales-by-channel$query")
+    suspend fun periodTopProducts(from: String, to: String, channel: String): List<TopProductRow> =
+        client.get("/reports/top-products" + buildQuery("from" to from, "to" to to, "channel" to channel, "limit" to 8))
+    suspend fun waste(query: String): List<WasteRow> = client.get("/reports/waste$query")
+    suspend fun ingredientUsage(query: String): List<IngredientUsageRow> = client.get("/reports/ingredient-usage$query")
+    suspend fun stockReconciliation(): List<StockReconciliationRow> = client.get("/reports/stock-reconciliation")
+
     // Kartu langkah awal (onboarding-card.tsx).
     suspend fun onboardingProducts(): List<ProductDto> = client.get("/products?limit=100")
     suspend fun onboardingCategories(): List<JsonElement> = client.get("/categories?limit=1")

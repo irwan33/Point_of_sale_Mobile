@@ -92,6 +92,37 @@ const statsCases = [
   [[200_000, 0], 0, 0], [[1, 3], 3, 2], [[3, 1], 1, 1],
 ].map(([revenues, revenueToday, paidCount]) => ({ revenues, revenueToday, paidCount, out: revenueStats(revenues.map((revenue) => ({ revenue })), revenueToday, paidCount) }));
 
+// Closing harian (apps/web/app/app/reports/page.tsx dan closing-receipt.tsx): rumus disalin persis.
+// Input type=number memberi "" untuk teks yang bukan angka, jadi nilai tidak valid dikirim sebagai "".
+const NUMBER_INPUT = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+const browserValue = (input) => (NUMBER_INPUT.test(input) ? input : '');
+const rp = (value) => formatIDR(value).replace(/\s/g, ' ');
+const receiptNum = (value) => Math.round(value).toLocaleString('id-ID');
+const closingCash = (cashSales, openingInput, countedInput) => {
+  const opening = browserValue(openingInput);
+  const counted = browserValue(countedInput);
+  const expected = (Number(opening) || 0) + cashSales;
+  const difference = counted === '' ? null : Number(counted) - expected;
+  const label = difference === null ? null : difference === 0 ? 'Sesuai (Rp 0)' : `${difference > 0 ? 'Lebih' : 'Kurang'} ${rp(Math.abs(difference))}`;
+  const receiptCounted = counted === '' ? null : Number(counted);
+  const receiptOpening = Number(opening) || 0;
+  const receiptExpected = receiptOpening + cashSales;
+  const selisih = receiptCounted === null ? '-' : receiptCounted - receiptExpected < 0 ? `(${receiptNum(receiptExpected - receiptCounted)})` : receiptNum(receiptCounted - receiptExpected);
+  return { expected, difference, label, receiptExpected: receiptNum(receiptExpected), receiptCounted: receiptCounted === null ? '-' : receiptNum(receiptCounted), selisih, receiptOpening: receiptNum(receiptOpening) };
+};
+const closingCashCases = [
+  [0, '', ''], [50_000, '', ''], [50_000, '100000', ''], [50_000, '100000', '150000'], [50_000, '100000', '149500'], [50_000, '100000', '151000.5'],
+  [28_000.5, '0', '28000'], [28_000.5, '', '28001'], [0, 'abc', '0'], [10_000, '.', '1e4'], [10_000, '-5000', '5000'], [0.1, '0.2', '0.3'],
+  [1_234_567, '250000', '1484567'], [99_999.99, '', '99999.49'], [32_000, '007', '32007'], [0, '', '.5'],
+].map(([cashSales, opening, counted]) => ({ cashSales, opening, counted, out: closingCash(cashSales, opening, counted) }));
+const sharePercent = (amount, total) => (total ? Math.round((amount / total) * 100) : 0);
+const shareCases = [[0, 0], [10, 0], [32_000, 32_000], [1, 3], [2, 3], [1, 8], [5, 200], [50_250, 100_500], [33_333, 100_000], [0.5, 1], [-100, 1_000]]
+  .map(([amount, total]) => ({ amount, total, out: sharePercent(amount, total) }));
+const closingTotal = (amounts, adjustment, all) => amounts.reduce((sum, amount) => sum + amount, 0) + (all ? adjustment : 0);
+const closingTotalCases = [[[], 0, true], [[22_000, 30_000], -5_000, true], [[22_000, 30_000], -5_000, false], [[0.1, 0.2], 0.3, true], [[25_500.25, 1_500.5], 0, true], [[100], -100.5, true]]
+  .map(([amounts, adjustment, all]) => ({ amounts, adjustment, all, out: closingTotal(amounts, adjustment, all) }));
+const receiptNumCases = [0, 1, 999, 1_000, 1_234_567, 0.5, 1.5, -0.4, -0.5, -1_500, 99_999.5].map((value) => ({ value, out: receiptNum(value) }));
+
 const num = (value) => {
   if (Object.is(value, -0)) return '-0.0';
   return Number.isInteger(value) ? `${value}.0` : `${value}`;
@@ -128,6 +159,26 @@ ${discountCases.map((c) => `        Triple(${str(c.input)}, ${num(c.value)}, ${s
 ${refundCases.map((c) => `        Triple(${c.paid}, ${num(c.before)}, ${num(c.after)}) to ${num(c.refund)},`).join('\n')}
     )
 
+    // kas tunai, modal awal, hitung aktual -> diharapkan, selisih (null), label, struk: diharapkan, aktual, selisih, modal
+    val closingCash: List<ClosingCashCase> = listOf(
+${closingCashCases.map((c) => `        ClosingCashCase(${num(c.cashSales)}, ${str(c.opening)}, ${str(c.counted)}, ${num(c.out.expected)}, ${c.out.difference === null ? 'null' : num(c.out.difference)}, ${c.out.label === null ? 'null' : str(c.out.label)}, ${str(c.out.receiptExpected)}, ${str(c.out.receiptCounted)}, ${str(c.out.selisih)}, ${str(c.out.receiptOpening)}),`).join('\n')}
+    )
+
+    // jumlah metode, total -> persen kartu metode
+    val methodShare: List<DoubleArray> = listOf(
+${shareCases.map((c) => `        doubleArrayOf(${num(c.amount)}, ${num(c.total)}, ${num(c.out)}),`).join('\n')}
+    )
+
+    // subtotal entri, penyesuaian, kategori Semua -> Total Closing
+    val closingTotal: List<Pair<Triple<List<Double>, Double, Boolean>, Double>> = listOf(
+${closingTotalCases.map((c) => `        Triple(listOf<Double>(${c.amounts.map(num).join(', ')}), ${num(c.adjustment)}, ${c.all}) to ${num(c.out)},`).join('\n')}
+    )
+
+    // angka struk tutup kasir: Math.round(v).toLocaleString('id-ID')
+    val receiptNumber: List<Pair<Double, String>> = listOf(
+${receiptNumCases.map((c) => `        ${num(c.value)} to ${str(c.out)},`).join('\n')}
+    )
+
     val formatIDR: List<Pair<Double, String>> = listOf(
 ${formatCases.map((c) => `        ${num(c.value)} to ${str(c.output)},`).join('\n')}
     )
@@ -138,13 +189,17 @@ ${cartCases.map((c) => `        CartCase(listOf(${c.lines.map((l) => `CartCaseLi
     )
 }
 
+internal data class ClosingCashCase(
+    val cashSales: Double, val opening: String, val counted: String, val expected: Double, val difference: Double?, val label: String?,
+    val receiptExpected: String, val receiptCounted: String, val receiptDifference: String, val receiptOpening: String,
+)
 internal data class RevenueStatsCase(val revenues: List<Double>, val revenueToday: Double, val paidCount: Int, val today: Double, val change: Double?, val best: Double, val bestPercent: Double, val average: Double)
 internal data class CartCaseLine(val price: Double, val modifierPrices: List<Double>, val quantity: Int)
 internal data class CartCase(val lines: List<CartCaseLine>, val unitPrices: List<Double>, val subtotal: Double)
 `;
 const target = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../shared/src/commonTest/kotlin/com/ubykasir/pos/core/money/MoneyFixtures.kt');
 writeFileSync(target, out);
-const moneyCount = (`stats ${statsCases.length}, discount ${discountCases.length}, refund ${refundCases.length}, totals ${totals.length}, roundTo ${roundToCases.length}, formatIDR ${formatCases.length}, cart ${cartCases.length} `);
+const moneyCount = (`closing ${closingCashCases.length}/${shareCases.length}/${closingTotalCases.length}/${receiptNumCases.length}, stats ${statsCases.length}, discount ${discountCases.length}, refund ${refundCases.length}, totals ${totals.length}, roundTo ${roundToCases.length}, formatIDR ${formatCases.length}, cart ${cartCases.length} `);
 
 // Konstanta domain yang dipakai layar staf.
 const constants = path.join(posRepo, 'packages/shared/src/constants');
@@ -214,6 +269,18 @@ for (const zone of ['Asia/Jakarta', 'Asia/Makassar', 'UTC']) {
     dateCases.push({ zone, iso, dateTime: format.formatDateTime(iso), time: format.formatTime(iso), date: format.formatDate(iso) });
   }
 }
+// Laporan (reports/page.tsx longDate, closing-receipt.tsx stamp): disalin persis.
+const longDate = (date) => new Date(`${date}T00:00:00`).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+const stamp = (value) => `${value.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}, ${value.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':')}`;
+const longDates = ['2026-12-21', '2026-01-01', '2026-05-03', '2026-08-17', '2026-02-28', '2027-09-30'].map((date) => ({ date, out: longDate(date) }));
+const stampCases = [];
+for (const zone of ['Asia/Jakarta', 'UTC']) {
+  process.env.TZ = zone;
+  for (const iso of instants) stampCases.push({ zone, iso, out: stamp(new Date(iso)) });
+}
+// Kategori dan item struk diurutkan dengan localeCompare(..., 'id').
+const sortInput = ['Non-coffee', 'coffee', 'Coffee', 'Café', 'Cafe', 'Makanan', 'makanan ringan', 'Teh', 'teh', 'Áir', 'Air', 'Es Teh', 'Es teh', '10 Snack', '2 Snack', 'Zebra', 'Kopi Susu', 'Kopi-Susu'];
+const sorted = [...sortInput].sort((a, b) => a.localeCompare(b, 'id'));
 const initialsCases = ['Kopi Sore', 'kopi', '  Warung   Makan Bu Sri ', '', '   ', 'élan vital', 'a b c'].map((name) => ({ name, out: format.initials(name) }));
 const formatOut = `// DIBUAT OTOMATIS oleh tools/fixtures/generate.mjs dari repo POS commit ${posCommit}. Jangan diedit manual.
 package com.ubykasir.pos.core.format
@@ -223,6 +290,16 @@ internal object FormatFixtures {
     val dates: List<List<String>> = listOf(
 ${dateCases.map((c) => `        listOf(${[c.zone, c.iso, c.dateTime, c.time, c.date].map(str).join(', ')}),`).join('\n')}
     )
+    // tanggal closing -> "Senin, 21 Des 2026"
+    val longDates: List<Pair<String, String>> = listOf(
+${longDates.map((c) => `        ${str(c.date)} to ${str(c.out)},`).join('\n')}
+    )
+    // zona, waktu ISO, cap waktu struk "21 Des 2026, 14:30"
+    val stamps: List<List<String>> = listOf(
+${stampCases.map((c) => `        listOf(${[c.zone, c.iso, c.out].map(str).join(', ')}),`).join('\n')}
+    )
+    val sortInput: List<String> = listOf(${sortInput.map(str).join(', ')})
+    val sortedId: List<String> = listOf(${sorted.map(str).join(', ')})
     val initials: List<Pair<String, String>> = listOf(
 ${initialsCases.map((c) => `        ${str(c.name)} to ${str(c.out)},`).join('\n')}
     )
@@ -231,4 +308,4 @@ ${initialsCases.map((c) => `        ${str(c.name)} to ${str(c.out)},`).join('\n'
 const formatTarget = path.resolve(path.dirname(target), '../format/FormatFixtures.kt');
 mkdirSync(path.dirname(formatTarget), { recursive: true });
 writeFileSync(formatTarget, formatOut);
-console.log(`format dates ${dateCases.length}, initials ${initialsCases.length}`);
+console.log(`format dates ${dateCases.length}, long ${longDates.length}, stamps ${stampCases.length}, sort ${sortInput.length}, initials ${initialsCases.length}`);

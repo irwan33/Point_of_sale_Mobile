@@ -272,5 +272,6 @@ class AppModuleTest {
         get<com.ubykasir.pos.ui.orders.OrdersViewModel>()
         get<com.ubykasir.pos.ui.orders.OrderDetailViewModel> { org.koin.core.parameter.parametersOf("POS-1") }
         get<com.ubykasir.pos.ui.kds.KdsViewModel>()
+        get<com.ubykasir.pos.ui.reports.ReportsViewModel> { org.koin.core.parameter.parametersOf(staff) }
     }
 }

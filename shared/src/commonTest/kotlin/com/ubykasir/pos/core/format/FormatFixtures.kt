@@ -41,6 +41,44 @@ internal object FormatFixtures {
         listOf("UTC", "2026-06-30T23:59:59.999Z", "30 Jun, 23.59", "23.59", "Selasa, 30 Juni"),
         listOf("UTC", "2026-11-11T11:11:11Z", "11 Nov, 11.11", "11.11", "Rabu, 11 November"),
     )
+    // tanggal closing -> "Senin, 21 Des 2026"
+    val longDates: List<Pair<String, String>> = listOf(
+        "2026-12-21" to "Senin, 21 Des 2026",
+        "2026-01-01" to "Kamis, 1 Jan 2026",
+        "2026-05-03" to "Minggu, 3 Mei 2026",
+        "2026-08-17" to "Senin, 17 Agu 2026",
+        "2026-02-28" to "Sabtu, 28 Feb 2026",
+        "2027-09-30" to "Kamis, 30 Sep 2027",
+    )
+    // zona, waktu ISO, cap waktu struk "21 Des 2026, 14:30"
+    val stamps: List<List<String>> = listOf(
+        listOf("Asia/Jakarta", "2026-12-21T07:30:00.000Z", "21 Des 2026, 14:30"),
+        listOf("Asia/Jakarta", "2026-12-17T15:53:00Z", "17 Des 2026, 22:53"),
+        listOf("Asia/Jakarta", "2026-01-01T00:00:00Z", "01 Jan 2026, 07:00"),
+        listOf("Asia/Jakarta", "2026-12-31T16:59:59Z", "31 Des 2026, 23:59"),
+        listOf("Asia/Jakarta", "2026-12-31T17:00:00Z", "01 Jan 2027, 00:00"),
+        listOf("Asia/Jakarta", "2026-02-28T23:05:09Z", "01 Mar 2026, 06:05"),
+        listOf("Asia/Jakarta", "2026-03-09T03:04:05Z", "09 Mar 2026, 10:04"),
+        listOf("Asia/Jakarta", "2026-05-15T12:00:00Z", "15 Mei 2026, 19:00"),
+        listOf("Asia/Jakarta", "2026-08-17T17:45:00Z", "18 Agu 2026, 00:45"),
+        listOf("Asia/Jakarta", "2026-10-05T09:09:00Z", "05 Okt 2026, 16:09"),
+        listOf("Asia/Jakarta", "2026-06-30T23:59:59.999Z", "01 Jul 2026, 06:59"),
+        listOf("Asia/Jakarta", "2026-11-11T11:11:11Z", "11 Nov 2026, 18:11"),
+        listOf("UTC", "2026-12-21T07:30:00.000Z", "21 Des 2026, 07:30"),
+        listOf("UTC", "2026-12-17T15:53:00Z", "17 Des 2026, 15:53"),
+        listOf("UTC", "2026-01-01T00:00:00Z", "01 Jan 2026, 00:00"),
+        listOf("UTC", "2026-12-31T16:59:59Z", "31 Des 2026, 16:59"),
+        listOf("UTC", "2026-12-31T17:00:00Z", "31 Des 2026, 17:00"),
+        listOf("UTC", "2026-02-28T23:05:09Z", "28 Feb 2026, 23:05"),
+        listOf("UTC", "2026-03-09T03:04:05Z", "09 Mar 2026, 03:04"),
+        listOf("UTC", "2026-05-15T12:00:00Z", "15 Mei 2026, 12:00"),
+        listOf("UTC", "2026-08-17T17:45:00Z", "17 Agu 2026, 17:45"),
+        listOf("UTC", "2026-10-05T09:09:00Z", "05 Okt 2026, 09:09"),
+        listOf("UTC", "2026-06-30T23:59:59.999Z", "30 Jun 2026, 23:59"),
+        listOf("UTC", "2026-11-11T11:11:11Z", "11 Nov 2026, 11:11"),
+    )
+    val sortInput: List<String> = listOf("Non-coffee", "coffee", "Coffee", "Café", "Cafe", "Makanan", "makanan ringan", "Teh", "teh", "Áir", "Air", "Es Teh", "Es teh", "10 Snack", "2 Snack", "Zebra", "Kopi Susu", "Kopi-Susu")
+    val sortedId: List<String> = listOf("10 Snack", "2 Snack", "Air", "Áir", "Cafe", "Café", "coffee", "Coffee", "Es teh", "Es Teh", "Kopi Susu", "Kopi-Susu", "Makanan", "makanan ringan", "Non-coffee", "teh", "Teh", "Zebra")
     val initials: List<Pair<String, String>> = listOf(
         "Kopi Sore" to "KS",
         "kopi" to "K",

@@ -1,6 +1,7 @@
 package com.ubykasir.pos.core.format
 
 import com.ubykasir.pos.core.money.jsRound
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.ceil
@@ -38,6 +39,48 @@ fun formatTime(iso: String, zone: TimeZone = TimeZone.currentSystemDefault()): S
 fun formatDate(iso: String, zone: TimeZone = TimeZone.currentSystemDefault()): String {
     val time = local(iso, zone)
     return "${WEEKDAYS[time.dayOfWeek.ordinal]}, ${time.day} ${LONG_MONTHS[time.month.ordinal]}"
+}
+
+/** Tanggal closing "Senin, 21 Des 2026" dari "2026-12-21" (reports/page.tsx, longDate). */
+fun formatLongDate(date: String): String {
+    val day = LocalDate.parse(date)
+    return "${WEEKDAYS[day.dayOfWeek.ordinal]}, ${day.day} ${SHORT_MONTHS[day.month.ordinal]} ${day.year}"
+}
+
+/** Cap waktu struk tutup kasir "21 Des 2026, 14:30" (closing-receipt.tsx, stamp). */
+fun formatStamp(iso: String, zone: TimeZone = TimeZone.currentSystemDefault()): String {
+    val time = local(iso, zone)
+    return "${two(time.day)} ${SHORT_MONTHS[time.month.ordinal]} ${time.year}, ${two(time.hour)}:${two(time.minute)}"
+}
+
+/**
+ * Urutan `localeCompare(..., 'id')` (ICU): huruf dasar dulu (spasi < tanda baca < angka < huruf), lalu tanpa aksen
+ * sebelum beraksen, lalu huruf kecil sebelum kapital.
+ * shortcut: aksen hanya huruf Latin umum di ACCENTS; tambahkan bila nama produk memakai huruf lain.
+ */
+object IdCollator : Comparator<String> {
+    private const val ACCENTED = "àáâãäåāăąçćčďèéêëēėęěìíîïīįñńňòóôõöøōŕřśšťùúûüūůýÿźžż"
+    private const val BASES = "aaaaaaaaacccdeeeeeeeeiiiiiinnnoooooooorrsstuuuuuuyyzzz"
+
+    private fun base(c: Char): Char = c.lowercaseChar().let { lower -> ACCENTED.indexOf(lower).let { if (it < 0) lower else BASES[it] } }
+    private fun rank(c: Char): Int = when {
+        c.isWhitespace() -> 0
+        c.isDigit() -> 2
+        c.isLetter() -> 3
+        else -> 1
+    }
+    private fun <T : Comparable<T>> compareSeq(a: List<T>, b: List<T>): Int {
+        for (i in 0 until minOf(a.size, b.size)) a[i].compareTo(b[i]).let { if (it != 0) return it }
+        return a.size - b.size
+    }
+
+    override fun compare(a: String, b: String): Int {
+        val primary = compareSeq(a.map { rank(it) * 0x10000 + base(it).code }, b.map { rank(it) * 0x10000 + base(it).code })
+        if (primary != 0) return primary
+        val accents = compareSeq(a.map { base(it) != it.lowercaseChar() }, b.map { base(it) != it.lowercaseChar() })
+        if (accents != 0) return accents
+        return compareSeq(a.map { it.isUpperCase() }, b.map { it.isUpperCase() })
+    }
 }
 
 fun initials(name: String): String =

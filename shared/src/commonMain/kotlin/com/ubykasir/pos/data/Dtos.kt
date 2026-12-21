@@ -403,3 +403,74 @@ data class IngredientSummary(val id: String = "", val currentStock: Double = 0.0
 
 @Serializable
 data class ExpenseListResponse(val items: List<JsonElement> = emptyList())
+
+// Laporan (apps/web/lib/types.ts: DailyClosing, ReportSummary, dst.).
+
+@Serializable
+data class ClosingMethod(val method: String = "", val label: String = "", val amount: Double = 0.0, val items: Double = 0.0, val transactions: Int = 0)
+
+@Serializable
+data class ClosingCell(val amount: Double = 0.0, val quantity: Double = 0.0)
+
+@Serializable
+data class ClosingRow(
+    val name: String = "",
+    val category: String = "",
+    val unitPrice: Double = 0.0,
+    val imageUrl: String = "",
+    val quantity: Double = 0.0,
+    val subtotal: Double = 0.0,
+    val cells: Map<String, ClosingCell> = emptyMap(),
+)
+
+@Serializable
+data class DailyClosing(
+    val date: String = "",
+    val totalAmount: Double = 0.0,
+    val transactions: Int = 0,
+    val unpaidCount: Int = 0,
+    val firstOrderAt: String? = null,
+    val items: Double = 0.0,
+    val adjustment: Double = 0.0,
+    val methods: List<ClosingMethod> = emptyList(),
+    val rows: List<ClosingRow> = emptyList(),
+)
+
+@Serializable
+data class ReportSummary(val orderCount: Int = 0, val confirmedCount: Int = 0, val revenue: Double = 0.0, val hpp: Double = 0.0, val grossProfit: Double = 0.0)
+
+@Serializable
+data class SalesByChannelRow(val channel: String = "", val channelLabel: String = "", val orderCount: Int = 0, val total: Double = 0.0, val paidTotal: Double = 0.0)
+
+@Serializable
+data class IngredientUsageRow(val ingredientId: String = "", val ingredientName: String = "", val baseUnit: String = "", val used: Double = 0.0)
+
+@Serializable
+data class WasteRow(
+    val id: String = "",
+    val ingredientId: String = "",
+    val ingredientName: String = "",
+    val baseUnit: String = "",
+    val type: String = "",
+    val typeLabel: String = "",
+    val quantity: Double = 0.0,
+    val reason: String = "",
+    val actorName: String = "",
+    val createdAt: String = "",
+)
+
+@Serializable
+data class StockReconciliationRow(
+    val ingredientId: String = "",
+    val ingredientName: String = "",
+    val baseUnit: String = "",
+    val book: Double = 0.0,
+    val physical: Double = 0.0,
+    val status: String = "",
+)
+
+@Serializable
+data class OutletBody(val open: Boolean)
+
+@Serializable
+data class CashCountBody(val date: String, val source: String, val countedAmount: Double, val note: String)

@@ -3,6 +3,7 @@ package com.ubykasir.pos
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import coil3.ImageLoader
@@ -41,11 +42,12 @@ import org.koin.mp.KoinPlatform
 private enum class AccountMode { FORM, PICKER }
 
 @Composable
-fun App(printReceipt: (ReceiptResponse) -> Unit = {}) {
+fun App(printReceipt: (ReceiptResponse) -> Unit = {}, printClosing: (com.ubykasir.pos.ui.reports.ClosingPrint) -> Unit = {}) {
     setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context).components { add(KtorNetworkFetcherFactory()) }.build() }
     LavenderTheme {
-        CompositionLocalProvider(LocalPrintReceipt provides printReceipt) {
-            Box(Modifier.fillMaxSize().background(Lv.canvas)) {
+        CompositionLocalProvider(LocalPrintReceipt provides printReceipt, com.ubykasir.pos.ui.reports.LocalPrintClosing provides printClosing) {
+            // Edge-to-edge: keyboard tidak mengecilkan jendela, jadi isi diberi padding setinggi keyboard.
+            Box(Modifier.fillMaxSize().background(Lv.canvas).imePadding()) {
                 val app = koinViewModel<AppViewModel>("app")
                 val state by app.state.collectAsState()
                 var account by remember { mutableStateOf<AccountMode?>(null) }

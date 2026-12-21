@@ -449,4 +449,62 @@ class ViewModelTest {
         advanceUntilIdle()
         assertEquals(Toast("Pesanan dikonfirmasi. Stok dikonsumsi.", ToastTone.SUCCESS), shown.last())
     }
+
+    private val closingJson = """{"date":"2026-12-21","totalAmount":82000,"transactions":3,"unpaidCount":1,"firstOrderAt":"2026-12-21T01:00:00Z","items":4,"adjustment":-2000,
+        "methods":[{"method":"QRIS","label":"QRIS","amount":32000,"items":1,"transactions":1},{"method":"CASH","label":"Tunai","amount":50000,"items":3,"transactions":2}],
+        "rows":[{"name":"Latte","category":"Coffee","unitPrice":25000,"imageUrl":"","quantity":2,"subtotal":50000,"cells":{"QRIS":{"amount":0,"quantity":0},"CASH":{"amount":50000,"quantity":2}}},
+        {"name":"Americano","category":"Coffee","unitPrice":22000,"imageUrl":"","quantity":1,"subtotal":32000,"cells":{"QRIS":{"amount":32000,"quantity":1},"CASH":{"amount":0,"quantity":0}}},
+        {"name":"Croissant","category":"Bakery","unitPrice":0,"imageUrl":"","quantity":1,"subtotal":0,"cells":{"QRIS":{"amount":0,"quantity":0},"CASH":{"amount":0,"quantity":0}}}]}"""
+
+    @Test
+    fun reportsClosingEntriesDrawerSaveAndOutlet() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /reports/daily-closing") { closingJson }
+        route("POST /cash-counts") { """{"id":"cc1"}""" }
+        route("PATCH /store/outlet") { """{"name":"Kopi Sore","settings":{"outletClosed":true}}""" }
+        val staff = com.ubykasir.pos.data.StaffDto(id = "st1", name = "Sari", role = "MANAGER", permissions = listOf("manage_cash_counts", "toggle_outlet"))
+        val vm = com.ubykasir.pos.ui.reports.ReportsViewModel(staff, api, toasts, invalidations, now) { "2026-12-21" }
+        assertTrue(vm.canSave && vm.canToggleOutlet)
+        assertFalse(vm.canViewPeriod)
+        backgroundScope.launch { vm.closing.state.collect {} }
+        advanceUntilIdle()
+        assertEquals("date=2026-12-21", requests.last().url.encodedQuery)
+        val data = vm.closing.value.data!!
+
+        // Satu baris per item per metode yang terjual; item tanpa penjualan tidak muncul.
+        val all = com.ubykasir.pos.ui.reports.closingEntries(data, "ALL")
+        assertEquals(listOf("Latte/CASH", "Americano/QRIS"), all.map { "${it.name}/${it.method}" })
+        assertEquals(listOf("Bakery", "Coffee"), com.ubykasir.pos.ui.reports.receiptGroups(data.rows).map { it.category })
+        assertEquals(listOf("Americano", "Latte"), com.ubykasir.pos.ui.reports.receiptGroups(data.rows)[1].rows.map { it.name })
+
+        // Simpan butuh hitung aktual; tunai diharapkan = modal awal + penjualan tunai.
+        vm.save()
+        advanceUntilIdle()
+        assertTrue(requests.none { it.url.encodedPath.endsWith("/cash-counts") })
+        vm.setOpening("100000")
+        vm.setCounted("149000")
+        assertEquals(-1_000.0, vm.drawer(data).difference)
+        vm.save()
+        advanceUntilIdle()
+        val body = requests.last { it.url.encodedPath.endsWith("/cash-counts") }.json()
+        assertEquals("2026-12-21", body["date"]!!.jsonPrimitive.content)
+        assertEquals("LACI_KASIR", body["source"]!!.jsonPrimitive.content)
+        assertEquals(149_000.0, body["countedAmount"]!!.jsonPrimitive.content.toDouble())
+        assertEquals("Closing harian · modal awal Rp100.000 · tunai diharapkan Rp150.000", body["note"]!!.jsonPrimitive.content)
+        assertEquals(Toast("Closing harian disimpan ke Pencocokan Kas.", ToastTone.SUCCESS), shown.last())
+
+        vm.setConfirmClose(true)
+        vm.setOutletOpen(false)
+        advanceUntilIdle()
+        assertEquals("false", requests.last().json()["open"]!!.jsonPrimitive.content)
+        assertFalse(vm.state.value.confirmClose)
+        runCurrent()
+        assertEquals(Toast("Outlet ditutup. Pemesanan dihentikan.", ToastTone.SUCCESS), shown.last())
+
+        // Ganti tanggal memuat ulang closing tanggal itu.
+        vm.setDate("2026-12-20")
+        advanceUntilIdle()
+        assertEquals("date=2026-12-20", requests.last { it.url.encodedPath.endsWith("/daily-closing") }.url.encodedQuery)
+    }
 }

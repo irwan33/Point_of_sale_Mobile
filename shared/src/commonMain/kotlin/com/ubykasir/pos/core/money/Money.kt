@@ -100,3 +100,38 @@ fun revenueStats(dailyRevenues: List<Double>, revenueToday: Double, paidCount: I
     val average = if (paidCount > 0) jsRound(revenueToday / paidCount) else 0.0
     return RevenueStats(today, change, best, bestPercent, average)
 }
+
+// Closing harian (apps/web/app/app/reports/page.tsx dan closing-receipt.tsx).
+
+/** Nilai input type=number: teks yang bukan angka dibaca peramban sebagai "" (null di sini). */
+private fun browserNumber(input: String): Double? = if (NUMBER_INPUT.matches(input)) input.toDouble() else null
+
+/** Laci kasir: modal awal `Number(opening) || 0`, tunai diharapkan, dan selisih bila hitung aktual diisi. */
+data class CashDrawer(val opening: Double, val expected: Double, val counted: Double?, val difference: Double?)
+
+fun cashDrawer(cashSales: Double, opening: String, counted: String): CashDrawer {
+    val openingValue = browserNumber(opening)?.takeUnless { it == 0.0 || it.isNaN() } ?: 0.0
+    val expected = openingValue + cashSales
+    val countedValue = browserNumber(counted)
+    return CashDrawer(openingValue, expected, countedValue, countedValue?.let { it - expected })
+}
+
+fun cashDifferenceLabel(difference: Double): String =
+    if (difference == 0.0) "Sesuai (Rp 0)" else "${if (difference > 0) "Lebih" else "Kurang"} ${formatIDR(abs(difference))}"
+
+/** Persen kartu metode bayar dari total penjualan. */
+fun methodSharePercent(amount: Double, total: Double): Double = if (total != 0.0 && !total.isNaN()) jsRound((amount / total) * 100) else 0.0
+
+/** Total Closing: subtotal entri ditambah penyesuaian pesanan hanya saat kategori "Semua". */
+fun closingTotalAmount(amounts: List<Double>, adjustment: Double, allCategories: Boolean): Double =
+    amounts.fold(0.0) { sum, amount -> sum + amount } + (if (allCategories) adjustment else 0.0)
+
+/** Angka struk tutup kasir: `Math.round(v).toLocaleString('id-ID')`. */
+fun receiptNumber(value: Double): String = formatIDR(value).removePrefix("Rp")
+
+/** Baris "Selisih" struk: kurang ditulis dalam kurung. */
+fun receiptDifference(counted: Double?, expected: Double): String = when {
+    counted == null -> "-"
+    counted - expected < 0 -> "(${receiptNumber(expected - counted)})"
+    else -> receiptNumber(counted - expected)
+}

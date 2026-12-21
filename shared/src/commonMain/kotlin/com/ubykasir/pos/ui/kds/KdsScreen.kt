@@ -41,6 +41,7 @@ import com.ubykasir.pos.ui.components.T
 import com.ubykasir.pos.ui.shell.ShellNav
 import com.ubykasir.pos.ui.theme.Lv
 import com.ubykasir.pos.ui.theme.fs
+import com.ubykasir.pos.ui.shell.mainPadding
 
 private data class ColumnStyle(val variant: ButtonVariant, val chipBg: Color, val chipFg: Color)
 
@@ -58,7 +59,7 @@ fun KdsScreen(vm: KdsViewModel, nav: ShellNav) {
     val board = kdsBoard(state.data.orEmpty())
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val lg = maxWidth >= 1024.dp
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (lg) 24.dp else if (maxWidth >= 640.dp) 20.dp else 12.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(mainPadding(maxWidth))) {
             PageHeader("Dapur", "Pesanan yang sudah dikonfirmasi dan siap diproses.") {
                 PosButton("Muat ulang", vm.orders::refresh, size = ButtonSize.SM)
             }

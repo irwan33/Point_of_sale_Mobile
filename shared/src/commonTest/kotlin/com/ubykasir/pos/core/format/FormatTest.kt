@@ -16,6 +16,17 @@ class FormatTest {
     }
 
     @Test
+    fun reportDatesMatchIntlIdId() {
+        FormatFixtures.longDates.forEach { (date, text) -> assertEquals(text, formatLongDate(date), date) }
+        FormatFixtures.stamps.forEach { (zone, iso, text) -> assertEquals(text, formatStamp(iso, TimeZone.of(zone)), "$zone $iso") }
+    }
+
+    @Test
+    fun indonesianSortMatchesLocaleCompare() {
+        assertEquals(FormatFixtures.sortedId, FormatFixtures.sortInput.sortedWith(IdCollator))
+    }
+
+    @Test
     fun initialsMatchWeb() {
         FormatFixtures.initials.forEach { (name, expected) -> assertEquals(expected, initials(name), "initials('$name')") }
     }
