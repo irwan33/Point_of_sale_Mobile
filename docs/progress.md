@@ -95,7 +95,7 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Belum diuji di perangkat: laporan periode (butuh peran dengan `view_reports`), Simpan Closing dan Tutup/Buka Outlet (mengubah data produksi; hanya dites dengan MockEngine), tampilan tablet, iOS.
 - Total tes: MoneyTest 10, FormatTest 7, ViewModelTest 14, DataTest 9, AppModuleTest 1, QueryTest 3, DomainTest 3 = 47 lolos. Gerbang: test host Android, assembleDebug, kompilasi iOS (arm64 dan simulator) dan tes iOS berhasil.
 
-## Tahap 2.6b: Laporan versi ponsel sesuai desain pemilik
+## Tahap 2.6b: Laporan versi ponsel sesuai desain pemilik (commit 425d635)
 - Permintaan pemilik: tata letak ponsel mengikuti desain "Html → Body.png"; lebar ≥640dp tetap memakai tata letak web.
 - Berkas baru `ui/reports/ReportsPhone.kt`: header (kembali, judul, tanggal · toko, tutup/buka outlet, cetak), kartu total gradien, kartu metode 3 kolom, daftar item berkartu dengan lencana metode, Rekonsiliasi Kas Tunai, tombol Simpan Closing menempel di bawah (hanya bila `manage_cash_counts`).
 - Uang: `formatCompactIDR` ("Rp 785rb", "Rp 1,48jt") dengan tes `MoneyTest.compactIdrForMethodCards` (10 kasus); tes ditulis dulu dan gagal kompilasi (fungsi belum ada), lalu lulus.
