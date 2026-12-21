@@ -96,7 +96,7 @@ fun KdsScreen(vm: KdsViewModel, nav: ShellNav) {
                                 orders.forEach { order ->
                                     PosCard(Modifier.fillMaxWidth(), padding = 14.dp) {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text("#${order.orderNo}", color = Lv.action, fontSize = fs(11), fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+                                            Text("#${order.orderNo}", color = Lv.action, fontSize = fs(11), fontWeight = FontWeight.Normal, fontFamily = FontFamily.Monospace)
                                             T(formatDateTime(order.createdAt), 11, Lv.muted, FontWeight.SemiBold)
                                         }
                                         T(

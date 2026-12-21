@@ -57,6 +57,11 @@ fun LavenderTheme(content: @Composable () -> Unit) {
             onSurface = Lv.ink, onBackground = Lv.ink, outline = Lv.line, error = Lv.out,
         ),
     ) {
-        CompositionLocalProvider(LocalTextSelectionColors provides TextSelectionColors(Lv.action, Lv.accent), content = content)
+        // Web tidak memberi jarak huruf; Material bawaan menambah 0,5sp.
+        CompositionLocalProvider(
+            LocalTextSelectionColors provides TextSelectionColors(Lv.action, Lv.accent),
+            androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(letterSpacing = 0.sp),
+            content = content,
+        )
     }
 }

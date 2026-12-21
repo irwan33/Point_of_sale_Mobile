@@ -100,7 +100,7 @@ private val PAYMENT_METHOD_ICONS = mapOf(
 
 @Composable
 private fun Mono(text: String, size: Int, color: Color = Lv.ink, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier) {
-    Text(text, modifier, color, fontSize = fs(size), fontFamily = FontFamily.Monospace, fontWeight = weight, maxLines = 1)
+    Text(text, modifier, color, fontSize = fs(size), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Normal, maxLines = 1)
 }
 
 /** Halaman Kasir (apps/web/app/app/pos/page.tsx). */

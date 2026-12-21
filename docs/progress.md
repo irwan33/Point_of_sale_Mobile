@@ -67,3 +67,13 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Penyimpangan: font sistem (web juga jatuh ke Arial karena Inter tidak dimuat); tombol "+ Tambah usaha" di pemilih usaha tidak dibawa (bergantung flag env server); "‹ Kembali" di login PIN kembali ke kode toko; tautan login email juga ada di layar kode toko; tombol simulasi `/dev/simulate` tidak dibawa; tombol "Cetak" struk memakai `LocalPrintReceipt` yang baru diisi di tahap perangkat keras.
 - Belum diuji: layar setelah login (Beranda, Kasir, Pesanan, Dapur, shell) belum dilihat di perangkat karena butuh PIN atau akun; tampilan tablet; iOS (Xcode belum ada); tes UI otomatis belum ada.
 - Menunggu pemilik: PIN atau akun uji di toko demo (atau toko staging) untuk memeriksa layar setelah login tanpa transaksi produksi.
+
+### Tahap 2.5b: Pencocokan visual setelah login
+
+- Dengan PIN dari pemilik, aplikasi (Rina, Kasir) dan web di Chrome emulator yang sama (Pixel_6_API_35) dibandingkan berdampingan. Hanya melihat; tidak ada pesanan, pembayaran, atau perubahan status.
+- Diperbaiki: jarak huruf. `LocalTextStyle` Material menambah 0,5sp, sedangkan web 0. Akibatnya teks lebih lebar dan "Americano" patah menjadi "American / o". Sekarang 0 di `LavenderTheme`.
+- Diperbaiki: harga monospace. Chrome Android menampilkan font mono web dengan ketebalan normal, sedangkan Compose memakai versi tebal. Semua teks mono sekarang `FontWeight.Normal`. Mencoba `FontSynthesis.None` tidak berpengaruh (Android punya mono tebal asli), jadi dikembalikan.
+- Sama dengan web setelah perbaikan: Kasir ponsel (kategori, cari, daftar produk, bar Order Detail, sheet order), Pesanan (daftar dan popup detail #POS-1026), Dapur, header kasir, dan bottom nav. Ikon lingkaran tab Laporan memang bawaan web (`tab-icons.tsx`).
+- Penyimpangan: nama produk panjang seperti "Cappuccino" dipatah per huruf di aplikasi, sedangkan di web kata itu meluber keluar kolom dan kartu terpotong (bug tata letak web, tidak ditiru). Panah dropdown memakai "▾", sedangkan web memakai panah bawaan browser.
+- Belum dilihat: tampilan tablet, peran Pemilik/Manajer/Dapur (Beranda), dan popup pembayaran dengan item di keranjang (perlu menambah item; tidak dikonfirmasi).
+- Total tes tetap 42 lolos; gerbang berhasil.

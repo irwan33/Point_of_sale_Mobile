@@ -88,7 +88,7 @@ private val searchIcon = lineIcon("search", "M5 11a6 6 0 1 0 12 0a6 6 0 1 0 -12 
 
 @Composable
 private fun Mono(text: String, size: Int, color: Color = Lv.ink, weight: FontWeight = FontWeight.Normal, strike: Boolean = false, modifier: Modifier = Modifier) {
-    Text(text, modifier, color, fontSize = fs(size), fontFamily = FontFamily.Monospace, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    Text(text, modifier, color, fontSize = fs(size), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
         textDecoration = if (strike) TextDecoration.LineThrough else null)
 }
 

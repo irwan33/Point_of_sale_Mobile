@@ -105,7 +105,7 @@ private fun DashedRule() {
 
 @Composable
 private fun Mono(text: String, size: Int = 10, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier, align: TextAlign? = null) {
-    Text(text, modifier, Lv.ink, fontSize = fs(size), fontFamily = FontFamily.Monospace, fontWeight = weight, textAlign = align, lineHeight = fs(size) * 1.625f)
+    Text(text, modifier, Lv.ink, fontSize = fs(size), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Normal, textAlign = align, lineHeight = fs(size) * 1.625f)
 }
 
 @Composable

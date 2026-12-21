@@ -430,7 +430,7 @@ private fun RevenueOverview(vm: HomeViewModel, kpis: DashboardKpis, inventoryEna
                     revenue?.let {
                         Column(horizontalAlignment = Alignment.End) {
                             T("Bulan ini", 11, Lv.muted)
-                            Text(formatIDR(it.totalMonth), color = Lv.ink, fontSize = fs(15), fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                            Text(formatIDR(it.totalMonth), color = Lv.ink, fontSize = fs(15), fontWeight = FontWeight.Normal, fontFamily = FontFamily.Monospace)
                         }
                     }
                 }
@@ -632,7 +632,7 @@ private fun TopProductsCard(vm: HomeViewModel, nav: ShellNav, sm: Boolean, modif
                             }
                         }
                         T("${jsNumberString(product.quantity)} terjual", 12, Lv.muted, modifier = if (sm) Modifier.widthIn(min = 80.dp) else Modifier, align = TextAlign.End)
-                        Text(formatIDR(product.revenue), color = Lv.ink, fontSize = fs(13), fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace, textAlign = TextAlign.End,
+                        Text(formatIDR(product.revenue), color = Lv.ink, fontSize = fs(13), fontWeight = FontWeight.Normal, fontFamily = FontFamily.Monospace, textAlign = TextAlign.End,
                             modifier = if (sm) Modifier.widthIn(min = 96.dp) else Modifier)
                     }
                 }
