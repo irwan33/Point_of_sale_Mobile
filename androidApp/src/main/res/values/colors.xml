@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- apps/web/app/icon.svg -->
-    <color name="brand_dark">#211A15</color>
-    <color name="brand_cream">#F6EFE3</color>
-    <!-- Lv.canvas: latar aplikasi -->
-    <color name="canvas">#F3F1FB</color>
+    <!-- Latar logo apps/web/public/brand/uby-kasir-light-bg.png -->
+    <color name="logo_bg">#FFFFFF</color>
 </resources>

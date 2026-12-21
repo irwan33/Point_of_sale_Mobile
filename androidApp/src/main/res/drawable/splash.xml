@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/canvas" />
-    <item android:drawable="@drawable/ic_brand" android:gravity="center" android:width="96dp" android:height="96dp" />
+    <item android:drawable="@color/logo_bg" />
+    <item android:drawable="@drawable/logo_uby_kasir" android:gravity="center" android:width="200dp" android:height="99dp" />
 </layer-list>

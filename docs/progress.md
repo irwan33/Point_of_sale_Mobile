@@ -124,3 +124,9 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Bukti emulator (API 35): tangkapan 0,3 detik setelah start menunjukkan splash; ikon tampil di dock launcher.
 - Tes: tidak ada logika baru; build debug lulus.
 - Belum: ikon/splash iOS (belum ada proyek Xcode); splash Android 8-11 belum dilihat di emulator.
+
+## Tahap 3.2b: Ikon dan splash memakai logo Uby Kasir
+- Permintaan pemilik: pakai logo Uby Kasir (`apps/web/public/brand/uby-kasir-light-bg.png`, 1006x498, dipakai auth-shell.tsx di latar terang), bukan icon.svg. Keputusan pemilik: logo lengkap juga di ikon launcher (meski "kasir" kecil).
+- PNG disalin apa adanya ke `drawable-nodpi/logo_uby_kasir.png`. Ikon adaptif: latar putih, foreground `inset` persentase (logo selebar 58/108, di dalam zona aman 66). Splash 12+: latar putih, `splash_icon` inset (140dp di kotak 240dp, di dalam lingkaran 160dp). Splash 8-11: layer-list putih + logo 200x99dp. Vektor icon.svg lama dihapus.
+- Bukti emulator API 35: splash menampilkan "Uby kasir" di tengah latar putih; ikon dock menampilkan logo lengkap.
+- Catatan: ikon bertema (monochrome) memakai bentuk alfa logo; belum dilihat. iOS menunggu proyek Xcode.
