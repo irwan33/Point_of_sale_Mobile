@@ -1,0 +1,160 @@
+// Membuat fixture tes dari kode TypeScript asli repo POS (money.ts dan konstanta @pos/shared),
+// supaya port Kotlin dites terhadap nilai web yang sebenarnya.
+// Pakai: node --experimental-strip-types --no-warnings tools/fixtures/generate.mjs <path-repo-POS>
+import { execSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const posRepo = path.resolve(process.argv[2] ?? '..');
+const moneyPath = path.join(posRepo, 'packages/shared/src/utils/money.ts');
+const { computeOrderTotals, roundTo, formatIDR } = await import(pathToFileURL(moneyPath).href);
+const posCommit = execSync('git rev-parse --short HEAD', { cwd: posRepo }).toString().trim();
+
+// PRNG deterministik (mulberry32) agar fixture bisa dibuat ulang persis.
+let seed = 20261221;
+const rand = () => {
+  seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const pick = (list) => list[Math.floor(rand() * list.length)];
+const int = (max) => Math.floor(rand() * max);
+
+// computeOrderTotals: kasus tepi lalu acak.
+const totalsInputs = [];
+const edgeSubtotals = [0, 1, 5, 15, 25, 50, 99, 100, 150, 250, 333, 1_005, 4_950, 22_000, 99_999, 100_000, 1_234_567, 999_999_999, -1, -5_000];
+const rates = [0, 2.5, 5, 7.5, 10, 11, 12.5, 15, 33.3];
+const discounts = [0, 1, 5, 10, 12.5, 15, 33, 50, 99, 100];
+const roundings = [0, 1, 50, 100, 500, 1000, -100];
+for (const subtotal of edgeSubtotals) {
+  for (const rounding of [0, 100, 500, 1000]) {
+    totalsInputs.push({ subtotal, discountPercent: pick(discounts), serviceRate: pick(rates), taxRate: pick(rates), rounding });
+  }
+}
+for (let i = 0; i < 220; i += 1) {
+  totalsInputs.push({
+    subtotal: pick([int(1_000), int(100_000), int(5_000_000), int(100) * 500, int(40) * 1_000 + 500]),
+    discountPercent: pick(discounts),
+    serviceRate: pick(rates),
+    taxRate: pick(rates),
+    rounding: pick(roundings),
+  });
+}
+const totals = totalsInputs.map((input) => ({ input, output: computeOrderTotals(input) }));
+
+// roundTo: nilai .5 positif dan negatif serta langkah 0/negatif.
+const roundToCases = [];
+for (const value of [0, 49, 50, 51, 149, 150, 250, 251, 103_950, 103_240, 1_234, -49, -50, -51, -150, -250, -251, 2.5, -2.5, 0.5, -0.5, 1.5, 499.5]) {
+  for (const step of [0, -1, 1, 10, 100, 500, 1000]) roundToCases.push({ value, step, output: roundTo(value, step) });
+}
+
+// formatIDR: pemisah ribuan id-ID, pembulatan desimal, dan negatif.
+const formatCases = [0, 1, 12, 999, 1_000, 1_001, 22_000, 99_999, 100_000, 1_250_500, 12_345_678, 999_999_999_999, -1, -999, -1_000, -1_234_567, 0.4, 0.5, 1.5, 2.5, -0.5, -1.5, -2.5, 999.5, 1_234.49, -0, 0.49999999999999994]
+  .map((value) => ({ value, output: formatIDR(value) }));
+
+// Harga baris Kasir (apps/web/app/app/pos/page.tsx, addLine dan subtotal): rumus disalin persis dari sana.
+const cartCases = [];
+for (let i = 0; i < 40; i += 1) {
+  const lines = Array.from({ length: 1 + int(5) }, () => ({
+    price: pick([0, 5_000, 18_000, 22_000, 25_500, int(100) * 1_000]),
+    modifierPrices: Array.from({ length: int(4) }, () => pick([0, 2_000, 3_000, 5_000, 7_500])),
+    quantity: 1 + int(12),
+  }));
+  const unitPrices = lines.map((line) => line.price + line.modifierPrices.reduce((total, price) => total + price, 0));
+  const subtotal = lines.reduce((total, line, index) => total + unitPrices[index] * line.quantity, 0);
+  cartCases.push({ lines, unitPrices, subtotal });
+}
+
+const num = (value) => {
+  if (Object.is(value, -0)) return '-0.0';
+  return Number.isInteger(value) ? `${value}.0` : `${value}`;
+};
+const str = (value) => JSON.stringify(value).replace(/\$/g, '\\$');
+const out = `// DIBUAT OTOMATIS oleh tools/fixtures/generate.mjs dari repo POS commit ${posCommit}. Jangan diedit manual.
+package com.ubykasir.pos.core.money
+
+internal object MoneyFixtures {
+    const val SOURCE_COMMIT = "${posCommit}"
+
+    // subtotal, discountPercent, serviceRate, taxRate, rounding -> subtotal, discount, service, tax, roundingAmount, total
+    val totals: List<Pair<DoubleArray, DoubleArray>> = listOf(
+${totals.map(({ input: i, output: o }) => `        doubleArrayOf(${[i.subtotal, i.discountPercent, i.serviceRate, i.taxRate, i.rounding].map(num).join(', ')}) to doubleArrayOf(${[o.subtotal, o.discountAmount, o.serviceAmount, o.taxAmount, o.roundingAmount, o.total].map(num).join(', ')}),`).join('\n')}
+    )
+
+    // value, step, hasil
+    val roundTo: List<DoubleArray> = listOf(
+${roundToCases.map((c) => `        doubleArrayOf(${num(c.value)}, ${num(c.step)}, ${num(c.output)}),`).join('\n')}
+    )
+
+    val formatIDR: List<Pair<Double, String>> = listOf(
+${formatCases.map((c) => `        ${num(c.value)} to ${str(c.output)},`).join('\n')}
+    )
+
+    // tiap baris: harga, harga modifier, jumlah; lalu harga satuan per baris dan subtotal keranjang
+    val cart: List<CartCase> = listOf(
+${cartCases.map((c) => `        CartCase(listOf(${c.lines.map((l) => `CartCaseLine(${l.price}L, listOf(${l.modifierPrices.map((p) => `${p}L`).join(', ')}), ${l.quantity})`).join(', ')}), listOf(${c.unitPrices.map((p) => `${p}L`).join(', ')}), ${c.subtotal}L),`).join('\n')}
+    )
+}
+
+internal data class CartCaseLine(val price: Long, val modifierPrices: List<Long>, val quantity: Int)
+internal data class CartCase(val lines: List<CartCaseLine>, val unitPrices: List<Long>, val subtotal: Long)
+`;
+const target = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../shared/src/commonTest/kotlin/com/ubykasir/pos/core/money/MoneyFixtures.kt');
+writeFileSync(target, out);
+const moneyCount = (`totals ${totals.length}, roundTo ${roundToCases.length}, formatIDR ${formatCases.length}, cart ${cartCases.length} `);
+
+// Konstanta domain yang dipakai layar staf.
+const constants = path.join(posRepo, 'packages/shared/src/constants');
+const load = async (name) => import(pathToFileURL(path.join(constants, `${name}.ts`)).href);
+const roles = await load('roles');
+const order = await load('order');
+const channels = await load('channels');
+const stock = await load('stock');
+const settings = await load('settings');
+const lists = {
+  STAFF_ROLES: roles.STAFF_ROLES, STAFF_TABS: roles.STAFF_TABS, ORDER_TYPES: order.ORDER_TYPES,
+  ONLINE_PLATFORMS: order.ONLINE_PLATFORMS, ORDER_STATUSES: order.ORDER_STATUSES, PAYMENT_STATUSES: order.PAYMENT_STATUSES,
+  PAYMENT_METHODS: order.PAYMENT_METHODS, ACTIVE_ORDER_STATUSES: order.ACTIVE_ORDER_STATUSES,
+  TERMINAL_ORDER_STATUSES: order.TERMINAL_ORDER_STATUSES, ORDER_PAYMENT_PENDING_STATUSES: order.ORDER_PAYMENT_PENDING_STATUSES,
+  ORDER_CHANNELS: channels.ORDER_CHANNELS, CANCEL_REASONS: stock.CANCEL_REASONS, HOME_VIEWS: settings.HOME_VIEWS,
+  TABLE_AREAS: settings.TABLE_AREAS,
+};
+const maps = {
+  STAFF_TAB_LABELS: roles.STAFF_TAB_LABELS, STAFF_ROLE_LABELS: roles.STAFF_ROLE_LABELS, STAFF_ROLE_HOME: roles.STAFF_ROLE_HOME,
+  ORDER_TYPE_LABELS: order.ORDER_TYPE_LABELS, ONLINE_PLATFORM_LABELS: order.ONLINE_PLATFORM_LABELS,
+  ORDER_STATUS_LABELS: order.ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS: order.PAYMENT_STATUS_LABELS,
+  PAYMENT_METHOD_LABELS: order.PAYMENT_METHOD_LABELS, NEXT_ORDER_STATUS: order.NEXT_ORDER_STATUS,
+  NEXT_ORDER_STATUS_LABELS: order.NEXT_ORDER_STATUS_LABELS, ORDER_CHANNEL_LABELS: channels.ORDER_CHANNEL_LABELS,
+  HOME_VIEW_LABELS: settings.HOME_VIEW_LABELS, TABLE_AREA_LABELS: settings.TABLE_AREA_LABELS,
+};
+const listMaps = {
+  STAFF_ROLE_TABS: Object.fromEntries(Object.entries(roles.STAFF_ROLE_TABS).filter(([, tabs]) => tabs !== null)),
+  STAFF_PERMISSIONS: roles.STAFF_PERMISSIONS, ORDER_STATUS_TRANSITIONS: order.ORDER_STATUS_TRANSITIONS,
+};
+const allRoleNull = Object.entries(roles.STAFF_ROLE_TABS).filter(([, tabs]) => tabs === null).map(([role]) => role);
+const kList = (values) => `listOf(${values.map(str).join(', ')})`;
+const kMap = (entries) => `mapOf(${Object.entries(entries).map(([k, v]) => `${str(k)} to ${typeof v === 'string' ? str(v) : kList(v)}`).join(', ')})`;
+const domainOut = `// DIBUAT OTOMATIS oleh tools/fixtures/generate.mjs dari repo POS commit ${posCommit}. Jangan diedit manual.
+package com.ubykasir.pos.core.model
+
+internal object DomainFixtures {
+    val lists: Map<String, List<String>> = mapOf(
+${Object.entries(lists).map(([k, v]) => `        ${str(k)} to ${kList(v)},`).join('\n')}
+    )
+    val maps: Map<String, Map<String, String>> = mapOf(
+${Object.entries(maps).map(([k, v]) => `        ${str(k)} to ${kMap(v)},`).join('\n')}
+    )
+    val listMaps: Map<String, Map<String, List<String>>> = mapOf(
+${Object.entries(listMaps).map(([k, v]) => `        ${str(k)} to ${kMap(v)},`).join('\n')}
+    )
+
+    /** Peran dengan STAFF_ROLE_TABS = null (semua tab). */
+    val rolesWithAllTabs = ${kList(allRoleNull)}
+    const val STORE_MEMBER_PIN_LENGTH = ${settings.STORE_MEMBER_PIN_LENGTH}
+}
+`;
+const domainTarget = path.resolve(path.dirname(target), '../model/DomainFixtures.kt');
+writeFileSync(domainTarget, domainOut);
+console.log(`${moneyCount}; domain lists ${Object.keys(lists).length}, maps ${Object.keys(maps).length + Object.keys(listMaps).length}`);
