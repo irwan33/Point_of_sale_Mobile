@@ -169,3 +169,8 @@ Pemilik menyetujui rencana dan menjawab di bagian 9; poin yang tidak dijawab mem
 9. Server: hanya produksi (`https://<slug>.ubykasir.com/api/v1`), tanpa pilihan server lokal. Tes otomatis memakai Ktor MockEngine; uji manual ke produksi tidak boleh membuat transaksi sungguhan tanpa izin pemilik.
 10. Platform: Android dulu. Target iOS tetap dideklarasikan di Gradle, tetapi baru di-build dan dites setelah Xcode terpasang.
 11. Remote git: `https://github.com/irwan33/Point_of_sale_Mobile.git`. Pekerjaan di branch `feat/kmp-app`.
+
+## 11. Keputusan pemilik tambahan (2026-12-21, saat Tahap 2)
+
+12. Login PIN tanpa subdomain: layar awal meminta kode toko (slug) sekali, dicek ke `/public/store`, lalu disimpan; berikutnya langsung ke pilih staf dan PIN. Login email tetap tersedia.
+13. Tab dan tautan ke layar yang belum diport (Produk, Inventory, Meja & QR, Laporan, Pengaturan, Tagihan, Finance, Website) tetap tampil sesuai peran dan membuka halaman web toko di browser; diganti layar native saat sudah diport.

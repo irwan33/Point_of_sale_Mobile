@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Latar logo apps/web/public/brand/uby-kasir-light-bg.png -->
+    <color name="logo_bg">#FFFFFF</color>
+</resources>

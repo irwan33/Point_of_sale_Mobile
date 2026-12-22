@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo Uby Kasir (rasio 2,02:1) selebar 58 dari 108: muat di zona aman lingkaran 66 ikon adaptif. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/logo_uby_kasir"
+    android:insetLeft="23.1%" android:insetRight="23.1%"
+    android:insetTop="36.7%" android:insetBottom="36.7%" />

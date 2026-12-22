@@ -1,0 +1,13 @@
+.gradle/
+build/
+.kotlin/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+# Signing dan rahasia tidak pernah masuk repo
+*.jks
+*.keystore
+keystore.properties
+iosApp/**/xcuserdata/
