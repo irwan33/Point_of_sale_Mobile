@@ -16,6 +16,8 @@ kotlin {
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
         withHostTest {}
+        // Compose resources (logo di layar login) hanya ikut ke APK bila resource Android modul ini aktif.
+        androidResources { enable = true }
     }
 
     // Target iOS dideklarasikan sejak awal; build dan tesnya menunggu Xcode (keputusan pemilik no. 10).

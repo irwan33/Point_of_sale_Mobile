@@ -21,42 +21,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-// Pola slug tenant dari @pos/shared config/domain.ts (isValidTenantSlug); slug terlarang dicek server.
-private val TENANT_SLUG_PATTERN = Regex("^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$")
-
-fun normalizeStoreCode(input: String): String = input.trim().lowercase()
-
-fun isValidStoreCode(slug: String): Boolean = slug.length in 3..30 && TENANT_SLUG_PATTERN.matches(slug) && "--" !in slug
-
-data class StoreEntryState(val input: String = "", val error: String = "", val checking: Boolean = false, val done: String? = null)
-
-/** Isi kode toko sekali (pengganti subdomain), dicek ke /public/store lalu disimpan. */
-class StoreEntryViewModel(private val api: PosApi, private val session: Session) : ViewModel() {
-    private val _state = MutableStateFlow(StoreEntryState())
-    val state: StateFlow<StoreEntryState> = _state
-
-    fun onInput(value: String) = _state.update { it.copy(input = value, error = "") }
-
-    fun submit() {
-        val slug = normalizeStoreCode(_state.value.input)
-        if (!isValidStoreCode(slug)) {
-            _state.update { it.copy(error = "Kode toko tidak valid. Gunakan huruf kecil, angka, dan tanda hubung.") }
-            return
-        }
-        if (_state.value.checking) return
-        _state.update { it.copy(checking = true, error = "") }
-        viewModelScope.launch {
-            try {
-                api.publicStore(slug)
-                session.selectTenant(slug)
-                _state.update { it.copy(checking = false, done = slug) }
-            } catch (error: Exception) {
-                _state.update { it.copy(checking = false, error = apiErrorMessage(error)) }
-            }
-        }
-    }
-}
-
 data class PinLoginState(
     val selected: PublicStaff? = null,
     val pin: String = "",
@@ -133,10 +97,16 @@ data class AccountLoginState(
     val done: Boolean = false,
     /** Usaha yang sedang dibuka saat "Ganti usaha" (badge "Saat ini"). */
     val current: String? = null,
+    /** Mode pasang perangkat: outlet yang dipilih dan sudah disimpan; lanjut ke daftar staf + PIN. */
+    val storeChosen: String? = null,
 )
 
-/** Login akun pemilik/manajer: account-login.tsx, code-step.tsx, tenant-picker.tsx. */
-class AccountLoginViewModel(private val auth: AccountAuth) : ViewModel() {
+/**
+ * Login akun pemilik/manajer: account-login.tsx, code-step.tsx, tenant-picker.tsx.
+ * `setup` (keputusan pemilik 2026-12-22): login email hanya menghubungkan perangkat ke outlet; setelah outlet dipilih,
+ * tiap staf masuk dari daftar staf outlet dengan PIN-nya sendiri (bukan peran akun + select-tenant).
+ */
+class AccountLoginViewModel(private val auth: AccountAuth, private val session: Session, val setup: Boolean = false) : ViewModel() {
     private val _state = MutableStateFlow(AccountLoginState())
     val state: StateFlow<AccountLoginState> = _state
     private var waitJob: Job? = null
@@ -228,6 +198,11 @@ class AccountLoginViewModel(private val auth: AccountAuth) : ViewModel() {
                 val response = auth.tenants()
                 _tenants.value = response
                 val initial = response.tenants.singleOrNull()
+                if (setup && initial != null) {
+                    _state.update { it.copy(step = AccountStep.PICKER, submitting = false, expired = false, pickerError = "") }
+                    chooseOutlet(initial)
+                    return@launch
+                }
                 _state.update {
                     it.copy(
                         step = AccountStep.PICKER, submitting = false, expired = false, pickerError = "",
@@ -241,8 +216,16 @@ class AccountLoginViewModel(private val auth: AccountAuth) : ViewModel() {
         }
     }
 
-    fun chooseTenant(tenant: PickerTenant?) = _state.update {
-        it.copy(tenant = tenant, staffId = tenant?.roles?.singleOrNull()?.staffId, pin = "", pickerError = "")
+    fun chooseTenant(tenant: PickerTenant?) {
+        if (setup && tenant != null) return chooseOutlet(tenant)
+        _state.update { it.copy(tenant = tenant, staffId = tenant?.roles?.singleOrNull()?.staffId, pin = "", pickerError = "") }
+    }
+
+    private fun chooseOutlet(tenant: PickerTenant) {
+        viewModelScope.launch {
+            session.selectTenant(tenant.slug)
+            _state.update { it.copy(storeChosen = tenant.slug) }
+        }
     }
 
     fun chooseRole(staffId: String?) = _state.update { it.copy(staffId = staffId, pin = "", pickerError = "") }

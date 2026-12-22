@@ -12,7 +12,6 @@ import com.ubykasir.pos.ui.home.HomeViewModel
 import com.ubykasir.pos.ui.kds.KdsViewModel
 import com.ubykasir.pos.ui.login.AccountLoginViewModel
 import com.ubykasir.pos.ui.login.PinLoginViewModel
-import com.ubykasir.pos.ui.login.StoreEntryViewModel
 import com.ubykasir.pos.ui.orders.OrderDetailViewModel
 import com.ubykasir.pos.ui.orders.OrdersViewModel
 import com.ubykasir.pos.ui.pos.PosViewModel
@@ -41,9 +40,8 @@ fun appModule(platform: PlatformDeps) = module {
     single { Invalidations() }
 
     factory { AppViewModel(get(), get()) }
-    factory { StoreEntryViewModel(get(), get()) }
     factory { (slug: String) -> PinLoginViewModel(slug, get(), get()) }
-    factory { AccountLoginViewModel(get()) }
+    factory { (setup: Boolean) -> AccountLoginViewModel(get(), get(), setup) }
     factory { (staff: StaffDto) -> ShellViewModel(staff, get(), get(), get()) }
     factory { (staff: StaffDto) -> HomeViewModel(staff, get(), get(), get(), get()) }
     factory { (addTo: String?) -> PosViewModel(addTo, get(), get(), get()) }

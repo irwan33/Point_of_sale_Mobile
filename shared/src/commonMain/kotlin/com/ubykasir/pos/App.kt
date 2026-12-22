@@ -26,8 +26,6 @@ import com.ubykasir.pos.ui.login.AccountLoginScreen
 import com.ubykasir.pos.ui.login.AccountLoginViewModel
 import com.ubykasir.pos.ui.login.PinLoginScreen
 import com.ubykasir.pos.ui.login.PinLoginViewModel
-import com.ubykasir.pos.ui.login.StoreEntryScreen
-import com.ubykasir.pos.ui.login.StoreEntryViewModel
 import com.ubykasir.pos.ui.shell.LocalStoreSlug
 import com.ubykasir.pos.ui.shell.ShellScreen
 import com.ubykasir.pos.ui.state.Now
@@ -37,7 +35,8 @@ import com.ubykasir.pos.ui.theme.Lv
 import org.koin.mp.KoinPlatform
 
 /** Mode login akun: formulir email, atau langsung pemilih usaha (dari "Ganti usaha"). */
-private enum class AccountMode { FORM, PICKER }
+// Pemilih usaha dari "Ganti usaha" di aplikasi (alur web: usaha -> peran -> PIN akun).
+private enum class AccountMode { PICKER }
 
 @Composable
 fun App() {
@@ -53,7 +52,7 @@ fun App() {
 
             if (account != null) {
                 ViewModelScope("account-$accountSession") {
-                    val vm = koinViewModel<AccountLoginViewModel>("account")
+                    val vm = koinViewModel<AccountLoginViewModel>("account", false)
                     val mode = account
                     LaunchedEffect(vm) {
                         if (mode == AccountMode.PICKER) vm.openPicker((current as? AuthState.SignedIn)?.slug)
@@ -74,13 +73,14 @@ fun App() {
             } else {
                 when (current) {
                     AuthState.Loading -> LoadingState("Memuat...")
-                    AuthState.NeedsStore -> ViewModelScope("store") {
-                        StoreEntryScreen(koinViewModel<StoreEntryViewModel>("store"), app::onStoreSelected) { account = AccountMode.FORM }
+                    // Perangkat belum terhubung ke outlet: login email -> kode -> pilih outlet, lalu daftar staf + PIN.
+                    AuthState.NeedsStore -> ViewModelScope("setup") {
+                        AccountLoginScreen(koinViewModel<AccountLoginViewModel>("setup", true), onDone = {}, onBack = {}, onStoreChosen = app::onStoreSelected)
                     }
                     is AuthState.SignedOut -> ViewModelScope("pin-${current.slug}") {
                         PinLoginScreen(
                             koinViewModel<PinLoginViewModel>("pin", current.slug), Now.System,
-                            onSignedIn = app::onSignedIn, onChangeStore = app::changeStore, onAccountLogin = { account = AccountMode.FORM },
+                            onSignedIn = app::onSignedIn, onChangeStore = app::changeStore,
                         )
                     }
                     is AuthState.SignedIn -> ViewModelScope("session-${current.slug}-${current.staff.id}") {

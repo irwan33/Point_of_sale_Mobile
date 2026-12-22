@@ -269,8 +269,7 @@ class AppModuleTest {
 
     private fun org.koin.core.Koin.verifyResolvable() {
         val staff = StaffDto(id = "s", role = "OWNER")
-        get<com.ubykasir.pos.ui.login.StoreEntryViewModel>()
-        get<com.ubykasir.pos.ui.login.AccountLoginViewModel>()
+        get<com.ubykasir.pos.ui.login.AccountLoginViewModel> { org.koin.core.parameter.parametersOf(true) }
         get<com.ubykasir.pos.ui.login.PinLoginViewModel> { org.koin.core.parameter.parametersOf("kopisore") }
         get<com.ubykasir.pos.ui.shell.ShellViewModel> { org.koin.core.parameter.parametersOf(staff) }
         get<com.ubykasir.pos.ui.home.HomeViewModel> { org.koin.core.parameter.parametersOf(staff) }

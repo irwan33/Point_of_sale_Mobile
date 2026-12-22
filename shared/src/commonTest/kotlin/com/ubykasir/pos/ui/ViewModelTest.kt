@@ -17,7 +17,7 @@ import com.ubykasir.pos.ui.kds.KdsViewModel
 import com.ubykasir.pos.ui.kds.kdsBoard
 import com.ubykasir.pos.ui.login.AccountLoginViewModel
 import com.ubykasir.pos.ui.login.PinLoginViewModel
-import com.ubykasir.pos.ui.login.StoreEntryViewModel
+import com.ubykasir.pos.ui.login.AccountStep
 import com.ubykasir.pos.ui.orders.OrderDetailViewModel
 import com.ubykasir.pos.ui.orders.OrdersViewModel
 import com.ubykasir.pos.ui.orders.itemEditRules
@@ -158,20 +158,45 @@ class ViewModelTest {
     }
 
     @Test
-    fun storeCodeIsValidatedThenSaved() = runTest {
+    fun deviceSetupPicksOutletAfterEmailCodeThenStaffPinLogin() = runTest {
         setup()
-        val vm = StoreEntryViewModel(api, session)
-        vm.onInput("Ko")
+        routes["POST /auth/login"] = { HttpStatusCode.OK to """{"success":true,"data":{"sent":true}}""" }
+        routes["POST /auth/login/verify"] = { HttpStatusCode.OK to """{"success":true,"data":{"redirectUrl":"/pilih-tenant"}}""" }
+        val two = """{"success":true,"data":{"email":"owner@x.id","tenants":[
+            {"slug":"kopisore","name":"Kopi Sore","logoUrl":null,"outlets":1,"roles":[{"staffId":"s1","role":"OWNER"}]},
+            {"slug":"warkopujo","name":"Warkop Ujo","logoUrl":null,"outlets":2,"roles":[{"staffId":"s2","role":"MANAGER"}]}]}}"""
+        routes["GET /auth/tenants"] = { HttpStatusCode.OK to two }
+        val vm = AccountLoginViewModel(AccountAuth(engine, session), session, setup = true)
+        vm.onIdentifier("owner@x.id")
+        vm.onPassword("rahasia")
         vm.submit()
-        assertTrue(vm.state.value.error.startsWith("Kode toko tidak valid"))
+        advanceTimeBy(100)
+        assertEquals(AccountStep.CODE, vm.state.value.step)
+        vm.onCode("123456")
+        vm.verify()
+        advanceTimeBy(100)
+        // Lebih dari satu outlet: menunggu pilihan, belum ada yang disimpan.
+        assertEquals(AccountStep.PICKER, vm.state.value.step)
+        assertNull(vm.state.value.tenant)
+        assertNull(vm.state.value.storeChosen)
+        assertNull(session.tenantSlug.value)
 
-        route("GET /public/store") { """{"store":{"name":"Kopi Sore","slug":"kopisore"}}""" }
-        vm.onInput("  KopiSore ")
-        vm.submit()
-        advanceUntilIdle()
-        assertEquals("kopisore", vm.state.value.done)
+        vm.chooseTenant(vm.tenants.value!!.tenants[1])
+        advanceTimeBy(100)
+        assertEquals("warkopujo", vm.state.value.storeChosen)
+        assertEquals("warkopujo", session.tenantSlug.value)
+        // Pilih outlet tidak memakai PIN akun: staf memilih dirinya sendiri di daftar staf outlet.
+        assertTrue(requests.none { it.url.encodedPath.endsWith("/auth/select-tenant") })
+        vm.cancelCode()
+
+        // Satu outlet: langsung dipilih tanpa layar pilih outlet.
+        routes["GET /auth/tenants"] = { HttpStatusCode.OK to """{"success":true,"data":{"email":"owner@x.id","tenants":[
+            {"slug":"kopisore","name":"Kopi Sore","logoUrl":null,"outlets":1,"roles":[{"staffId":"s1","role":"OWNER"}]}]}}""" }
+        val single = AccountLoginViewModel(AccountAuth(engine, session), session, setup = true)
+        single.openPicker()
+        advanceTimeBy(100)
+        assertEquals("kopisore", single.state.value.storeChosen)
         assertEquals("kopisore", session.tenantSlug.value)
-        assertEquals("kopisore.ubykasir.com", requests.last().url.host)
     }
 
     @Test
@@ -205,7 +230,7 @@ class ViewModelTest {
     @Test
     fun accountLoginValidatesLikeZodAndCodeStep() = runTest {
         setup()
-        val vm = AccountLoginViewModel(AccountAuth(engine, session))
+        val vm = AccountLoginViewModel(AccountAuth(engine, session), session)
         vm.onIdentifier(" ab ")
         vm.submit()
         assertEquals("Isi username atau email.", vm.state.value.identifierError)

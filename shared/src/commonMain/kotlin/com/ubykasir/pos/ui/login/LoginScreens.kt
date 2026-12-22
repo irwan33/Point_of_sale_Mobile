@@ -121,43 +121,9 @@ private fun AuthLink(text: String, size: Int = 13, onClick: () -> Unit) {
     T(text, size, Lv.authGreen, FontWeight.SemiBold, Modifier.clickable(role = Role.Button, onClick = onClick))
 }
 
-/** Pengganti subdomain toko: kode toko diisi sekali lalu disimpan (keputusan pemilik no. 12). */
+/** login-client.tsx: pilih staf lalu PIN. "‹ Ganti outlet" kembali ke login email untuk memilih outlet lain. */
 @Composable
-fun StoreEntryScreen(vm: StoreEntryViewModel, onDone: (String) -> Unit, onAccountLogin: () -> Unit) {
-    val state by vm.state.collectAsState()
-    LaunchedEffect(state.done) { state.done?.let(onDone) }
-    LoginCard {
-        Column(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            T("Masukkan kode toko", 21, weight = FontWeight.Bold, align = TextAlign.Center)
-            T("Kode toko adalah nama di alamat usaha Anda, misalnya namausaha.${ApiConfig.BASE_DOMAIN}.", 11, Lv.muted, modifier = Modifier.padding(top = 4.dp), align = TextAlign.Center)
-        }
-        Field(label = "Kode toko", error = state.error) {
-            PosInput(state.input, vm::onInput, placeholder = "namausaha", height = 48.dp, isError = state.error.isNotEmpty(), label = "Kode toko")
-        }
-        PosButton(
-            if (state.checking) "Memeriksa…" else "Lanjut", vm::submit, Modifier.fillMaxWidth().padding(top = 16.dp),
-            variant = ButtonVariant.DARK, enabled = !state.checking, height = 48.dp, textSize = 14,
-        )
-        CentralLoginFooter(onAccountLogin)
-    }
-}
-
-@Composable
-private fun CentralLoginFooter(onAccountLogin: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Lv.line))
-        Box(Modifier.fillMaxWidth().padding(top = 20.dp), contentAlignment = Alignment.Center) {
-            Text(
-                "Pemilik atau manajer: masuk dengan email", color = Lv.ink, fontSize = fs(12), fontWeight = FontWeight.SemiBold,
-                textDecoration = TextDecoration.Underline, modifier = Modifier.clickable(role = Role.Button, onClick = onAccountLogin),
-            )
-        }
-    }
-}
-
-/** login-client.tsx: pilih staf lalu PIN. "‹ Kembali" (ke beranda web) di sini kembali ke isian kode toko. */
-@Composable
-fun PinLoginScreen(vm: PinLoginViewModel, now: Now, onSignedIn: (StaffDto) -> Unit, onChangeStore: () -> Unit, onAccountLogin: () -> Unit) {
+fun PinLoginScreen(vm: PinLoginViewModel, now: Now, onSignedIn: (StaffDto) -> Unit, onChangeStore: () -> Unit) {
     val state by vm.state.collectAsState()
     val staffQuery by vm.staff.state.collectAsState()
     val storeQuery by vm.store.state.collectAsState()
@@ -178,7 +144,7 @@ fun PinLoginScreen(vm: PinLoginViewModel, now: Now, onSignedIn: (StaffDto) -> Un
 
     LoginCard {
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            PosButton("‹ Kembali", onChangeStore, variant = ButtonVariant.GHOST, size = ButtonSize.SM)
+            PosButton("‹ Ganti outlet", onChangeStore, variant = ButtonVariant.GHOST, size = ButtonSize.SM)
             selected?.let { Badge(it.roleLabel, BadgeTone.MUTED) }
         }
         Column(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -215,14 +181,6 @@ fun PinLoginScreen(vm: PinLoginViewModel, now: Now, onSignedIn: (StaffDto) -> Un
                 PosButton("‹ Ganti staf", { vm.select(null) }, variant = ButtonVariant.GHOST, size = ButtonSize.SM)
             }
         }
-        if (selected != null && (selected.role == "CASHIER" || selected.role == "KITCHEN")) {
-            Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Lv.line))
-                T("Kasir dan staf dapur masuk dengan PIN. Masuk dengan email hanya untuk pemilik dan manajer.", 12, Lv.muted, modifier = Modifier.fillMaxWidth().padding(top = 20.dp), align = TextAlign.Center)
-            }
-        } else {
-            CentralLoginFooter(onAccountLogin)
-        }
     }
 }
 
@@ -239,13 +197,14 @@ private fun ChoiceRow(onClick: () -> Unit, content: @Composable androidx.compose
 }
 
 private val LOGIN_STEPS = listOf("Akun", "Usaha", "Peran", "PIN")
+private val SETUP_STEPS = listOf("Akun", "Outlet", "Staf", "PIN")
 
 /** login-steps.tsx */
 @Composable
-private fun LoginSteps(current: String) {
-    val active = LOGIN_STEPS.indexOf(current)
+private fun LoginSteps(current: String, steps: List<String> = LOGIN_STEPS) {
+    val active = steps.indexOf(current)
     Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        LOGIN_STEPS.forEachIndexed { index, step ->
+        steps.forEachIndexed { index, step ->
             val bg = when {
                 index < active -> Lv.ink
                 index == active -> Lv.action
@@ -256,7 +215,7 @@ private fun LoginSteps(current: String) {
                 contentAlignment = Alignment.Center,
             ) { T(if (index < active) "✓" else "${index + 1}", 10, if (index > active) Lv.muted else Color.White, FontWeight.SemiBold) }
             T(step, 10, if (index == active) Lv.ink else Lv.muted, if (index == active) FontWeight.SemiBold else FontWeight.Normal)
-            if (index < LOGIN_STEPS.size - 1) T("›", 10, Lv.faint)
+            if (index < steps.size - 1) T("›", 10, Lv.faint)
         }
     }
 }
@@ -268,10 +227,11 @@ private val ROLE_LABELS = mapOf(
 
 /** account-login.tsx + code-step.tsx + tenant-picker.tsx. */
 @Composable
-fun AccountLoginScreen(vm: AccountLoginViewModel, onDone: () -> Unit, onBack: () -> Unit) {
+fun AccountLoginScreen(vm: AccountLoginViewModel, onDone: () -> Unit, onBack: () -> Unit, onStoreChosen: (String) -> Unit = {}) {
     val state by vm.state.collectAsState()
     val tenants by vm.tenants.collectAsState()
     val uri = LocalUriHandler.current
+    LaunchedEffect(state.storeChosen) { state.storeChosen?.let(onStoreChosen) }
     LaunchedEffect(state.done) {
         if (state.done) {
             delay(400)
@@ -279,7 +239,7 @@ fun AccountLoginScreen(vm: AccountLoginViewModel, onDone: () -> Unit, onBack: ()
         }
     }
     if (state.step == AccountStep.PICKER) {
-        TenantPicker(vm, state, tenants?.email, tenants?.tenants.orEmpty(), onBack)
+        TenantPicker(vm, state, tenants?.email, tenants?.tenants.orEmpty(), if (vm.setup) vm::backToForm else onBack)
         return
     }
     AuthShell(
@@ -291,7 +251,7 @@ fun AccountLoginScreen(vm: AccountLoginViewModel, onDone: () -> Unit, onBack: ()
             }
         },
     ) {
-        LoginSteps("Akun")
+        LoginSteps("Akun", if (vm.setup) SETUP_STEPS else LOGIN_STEPS)
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Field("Email", hint = "Akun lama tanpa email: isi username.", error = state.identifierError) {
                 PosInput(state.identifier, vm::onIdentifier, height = 48.dp, keyboardType = KeyboardType.Email, isError = state.identifierError.isNotEmpty(), label = "Email")
@@ -310,12 +270,19 @@ fun AccountLoginScreen(vm: AccountLoginViewModel, onDone: () -> Unit, onBack: ()
         }
         Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(Lv.line))
-            T(
-                "Kasir dan staf dapur masuk dengan PIN di alamat usaha masing-masing, misalnya namausaha.${ApiConfig.BASE_DOMAIN}.",
-                12, Lv.muted, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), align = TextAlign.Center,
-            )
-            Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) {
-                PosButton("‹ Kembali", onBack, variant = ButtonVariant.GHOST, size = ButtonSize.SM)
+            if (vm.setup) {
+                T(
+                    "Masuk dengan akun pemilik atau manajer untuk menghubungkan perangkat ini ke outlet. Setelah itu, setiap staf masuk dengan PIN.",
+                    12, Lv.muted, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), align = TextAlign.Center,
+                )
+            } else {
+                T(
+                    "Kasir dan staf dapur masuk dengan PIN di alamat usaha masing-masing, misalnya namausaha.${ApiConfig.BASE_DOMAIN}.",
+                    12, Lv.muted, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), align = TextAlign.Center,
+                )
+                Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) {
+                    PosButton("‹ Kembali", onBack, variant = ButtonVariant.GHOST, size = ButtonSize.SM)
+                }
             }
         }
     }
@@ -370,7 +337,7 @@ private fun TenantPicker(vm: AccountLoginViewModel, state: AccountLoginState, em
         else -> "PIN"
     }
     LoginCard {
-        LoginSteps(if (state.expired) "Akun" else step)
+        if (vm.setup) LoginSteps(if (state.expired) "Akun" else "Outlet", SETUP_STEPS) else LoginSteps(if (state.expired) "Akun" else step)
         when {
             state.expired -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 T("Sesi berakhir", 19, weight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
@@ -389,7 +356,7 @@ private fun TenantPicker(vm: AccountLoginViewModel, state: AccountLoginState, em
             }
             step == "Usaha" -> {
                 Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    T("Pilih usaha", 21, weight = FontWeight.Bold)
+                    T(if (vm.setup) "Pilih outlet" else "Pilih usaha", 21, weight = FontWeight.Bold)
                     email?.let { T(it, 11, Lv.muted, modifier = Modifier.padding(top = 4.dp)) }
                 }
                 if (state.pickerError.isNotEmpty()) T(state.pickerError, 11, Lv.out, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), align = TextAlign.Center)

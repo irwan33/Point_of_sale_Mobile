@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 sealed interface AuthState {
     data object Loading : AuthState
 
-    /** Belum ada kode toko: layar isi kode toko (keputusan pemilik no. 12). */
+    /** Perangkat belum terhubung ke outlet: login email, kode verifikasi, pilih outlet (keputusan pemilik 2026-12-22). */
     data object NeedsStore : AuthState
 
     data class SignedOut(val slug: String) : AuthState
