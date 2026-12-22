@@ -107,7 +107,7 @@ private fun Statement(title: String, range: String, note: String, badges: @Compo
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FinanceScreen(vm: FinanceViewModel, nav: ShellNav) {
+fun FinanceScreen(vm: FinanceViewModel, nav: ShellNav, open: (String) -> Unit) {
     if (!vm.canView) {
         Box(Modifier.fillMaxSize().padding(16.dp)) { ErrorState("Akses ditolak", "Finance hanya dapat diakses oleh Pemilik dan Manajer.") }
         return
@@ -134,9 +134,9 @@ fun FinanceScreen(vm: FinanceViewModel, nav: ShellNav) {
                             "close" to ("Tutup Periode" to "period-close"), "cash" to ("Kas Fisik" to "cash-counts"), "inv" to ("Audit Biaya" to "audit"),
                             "asset" to ("Aset Tetap" to "assets"), "loan" to ("Utang" to "loans"), "equity" to ("Modal & Prive" to "equity"), "buy" to ("Kelola Pembelian" to "purchases"),
                         ).forEach { (feature, link) ->
-                            if (vm.hasFeature(feature)) PosButton(link.first, { nav.go("/app/finance/${link.second}") }, variant = ButtonVariant.SOFT, size = ButtonSize.SM)
+                            if (vm.hasFeature(feature)) PosButton(link.first, { open(link.second) }, variant = ButtonVariant.SOFT, size = ButtonSize.SM)
                         }
-                        PosButton("Kelola Beban", { nav.go("/app/finance/expenses") }, variant = ButtonVariant.DARK, size = ButtonSize.SM)
+                        PosButton("Kelola Beban", { open("expenses") }, variant = ButtonVariant.DARK, size = ButtonSize.SM)
                         // shortcut: ekspor Excel/PDF (berkas) dibuka di Finance web; generator berkas belum ada di aplikasi.
                         if (report != null) {
                             PosButton("Excel", { uri.openUri(webUrl(slug, "/app/finance")) }, variant = ButtonVariant.GHOST, size = ButtonSize.SM)

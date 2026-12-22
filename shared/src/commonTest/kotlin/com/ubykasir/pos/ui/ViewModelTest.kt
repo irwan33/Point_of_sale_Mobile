@@ -32,6 +32,7 @@ import com.ubykasir.pos.ui.website.WebsiteViewModel
 import com.ubykasir.pos.ui.settings.SettingsViewModel
 import com.ubykasir.pos.ui.settings.StaffForm
 import com.ubykasir.pos.ui.finance.FinanceViewModel
+import com.ubykasir.pos.ui.finance.ExpensesViewModel
 import com.ubykasir.pos.data.StaffDto
 import com.ubykasir.pos.ui.billing.BillingViewModel
 import com.ubykasir.pos.ui.billing.invoiceTone
@@ -626,6 +627,69 @@ class ViewModelTest {
         vm.setTab("income")
         runCurrent()
         assertEquals("2026-11-30", lastQuery()["asOf"])
+    }
+
+    @Test
+    fun expensesCreateConfirmsNegativeCashAndVoids() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        fun sent(path: String) = requests.last { it.method != HttpMethod.Get && it.url.encodedPath.endsWith(path) }
+        val invalidated = mutableListOf<Set<String>>()
+        backgroundScope.launch { invalidations.events.collect { invalidated += it } }
+        route("GET /entitlements") { """{"features":{"bal":true,"buy":true}}""" }
+        route("GET /expenses") {
+            """{"items":[{"id":"e1","date":"2026-12-10","category":"GAJI","categoryLabel":"Gaji","amount":500000,"paymentMethodLabel":"Transfer"},
+                {"id":"e2","date":"2026-12-20","category":"SEWA","categoryLabel":"Sewa","amount":100000}],
+               "totals":[{"category":"GAJI","count":1,"amount":500000},{"category":"SEWA","count":1,"amount":100000}]}"""
+        }
+        route("GET /reports/financial") { """{"balance":{"assets":{"current":{"cash":30000}}}}""" }
+        route("POST /expenses") { """{"id":"e3"}""" }
+        route("POST /expenses/e2/void") { """{"id":"e2"}""" }
+        val manager = StaffDto(id = "m1", role = "MANAGER", permissions = listOf("manage_expenses"))
+        val vm = ExpensesViewModel(manager, api, toasts, invalidations, now) { kotlinx.datetime.LocalDate(2026, 12, 22) }
+        backgroundScope.launch { vm.entitlements.state.collect {} }
+        backgroundScope.launch { vm.expenses.state.collect {} }
+        runCurrent()
+        assertTrue(vm.canView)
+        assertEquals("2026-12-01", requests.last { it.url.encodedPath.endsWith("/expenses") }.url.parameters["from"])
+        // Paket dengan Pembelian tidak memakai kategori Belanja bahan.
+        assertEquals(listOf("GAJI", "SEWA", "UTILITAS", "PENYUSUTAN", "LAINNYA"), vm.categories())
+        assertEquals(600000.0, vm.activeTotal())
+        // Manajer tidak bisa void beban lebih dari 7 hari; pemilik bisa.
+        val items = vm.expenses.value.data!!.items
+        assertFalse(vm.canVoid(items[0]))
+        assertTrue(vm.canVoid(items[1]))
+
+        vm.openCreate(true)
+        vm.setDraft(vm.state.value.draft.copy(amount = "1.5"))
+        vm.create()
+        runCurrent()
+        assertEquals(Toast("Nominal harus bilangan bulat lebih dari 0.", ToastTone.ERROR), shown.last())
+
+        // Tunai melebihi kas: konfirmasi; batal = toast "Dibatalkan."
+        vm.setDraft(vm.state.value.draft.copy(amount = "50000", paymentMethod = "CASH", description = "gaji"))
+        vm.create()
+        runCurrent()
+        assertEquals("Kas tersedia Rp 30.000 lebih kecil dari beban tunai Rp 50.000. Lanjutkan? Kas akan menjadi Rp -20.000.", vm.cashGuard.prompt.value)
+        vm.cashGuard.answer(false)
+        runCurrent()
+        assertEquals(Toast("Dibatalkan.", ToastTone.ERROR), shown.last())
+        vm.create()
+        runCurrent()
+        vm.cashGuard.answer(true)
+        runCurrent()
+        assertEquals("""{"date":"2026-12-22","category":"GAJI","amount":50000,"paymentMethod":"CASH","description":"gaji"}""", (sent("/expenses").body as TextContent).text)
+        assertEquals(Toast("Beban dicatat.", ToastTone.SUCCESS), shown.last())
+        assertEquals(setOf("expenses", "reports"), invalidated.last())
+
+        vm.openVoid(items[1])
+        vm.setVoidReason("ab")
+        assertFalse(vm.canSaveVoid())
+        vm.setVoidReason("salah input")
+        vm.saveVoid()
+        runCurrent()
+        assertEquals("""{"reason":"salah input"}""", (sent("/expenses/e2/void").body as TextContent).text)
+        assertEquals(Toast("Beban di-void.", ToastTone.SUCCESS), shown.last())
     }
 
     @Test

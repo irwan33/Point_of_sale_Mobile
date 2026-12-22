@@ -629,7 +629,25 @@ data class BusinessesRevenue(val totalToday: Double = 0.0, val totalMonth: Doubl
 data class IngredientSummary(val id: String = "", val currentStock: Double = 0.0)
 
 @Serializable
-data class ExpenseListResponse(val items: List<JsonElement> = emptyList())
+data class ExpenseListResponse(val items: List<Expense> = emptyList(), val totals: List<ExpenseTotal> = emptyList())
+
+@Serializable
+data class Expense(
+    val id: String = "",
+    val date: String = "",
+    val category: String = "",
+    val categoryLabel: String = "",
+    val description: String = "",
+    val amount: Double = 0.0,
+    val paymentMethod: String = "",
+    val paymentMethodLabel: String = "",
+    val createdByName: String? = null,
+    val voidedAt: String? = null,
+    val voidReason: String? = null,
+)
+
+@Serializable
+data class ExpenseTotal(val category: String = "", val count: Int = 0, val amount: Double = 0.0)
 
 // Laporan (apps/web/lib/types.ts: DailyClosing, ReportSummary, dst.).
 
