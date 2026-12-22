@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ubykasir.pos.core.format.formatDateTime
 import com.ubykasir.pos.core.money.formatIDR
@@ -34,10 +32,13 @@ import com.ubykasir.pos.ui.components.EmptyState
 import com.ubykasir.pos.ui.components.ErrorState
 import com.ubykasir.pos.ui.components.Field
 import com.ubykasir.pos.ui.components.LoadingState
+import com.ubykasir.pos.ui.components.ModalActions
+import com.ubykasir.pos.ui.components.NumberInput
+import com.ubykasir.pos.ui.components.TextInput
+import com.ubykasir.pos.ui.components.TwoColumns
 import com.ubykasir.pos.ui.components.PageHeader
 import com.ubykasir.pos.ui.components.PosButton
 import com.ubykasir.pos.ui.components.PosCard
-import com.ubykasir.pos.ui.components.PosInput
 import com.ubykasir.pos.ui.components.PosModal
 import com.ubykasir.pos.ui.components.SelectField
 import com.ubykasir.pos.ui.components.T
@@ -191,38 +192,17 @@ private fun MovementLog(vm: InventoryViewModel, ingredients: List<Ingredient>, s
 }
 
 @Composable
-private fun NumberInput(value: String, onChange: (String) -> Unit, placeholder: String = "") =
-    PosInput(value, onChange, Modifier.fillMaxWidth(), placeholder = placeholder, keyboardType = KeyboardType.Decimal)
-
-@Composable
-private fun TextInput(value: String, onChange: (String) -> Unit, placeholder: String = "") = PosInput(value, onChange, Modifier.fillMaxWidth(), placeholder = placeholder)
-
-@Composable
-private fun Pair2(left: @Composable () -> Unit, right: @Composable () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f)) { left() }
-        Column(Modifier.weight(1f)) { right() }
-    }
-}
-
-@Composable
-private fun ModalFooter(vm: InventoryViewModel, scope: RowScope, danger: Boolean = false) = with(scope) {
-    PosButton("Batal", vm::close, Modifier.weight(1f), variant = ButtonVariant.GHOST)
-    PosButton("Simpan", vm::save, Modifier.weight(1f), variant = if (danger) ButtonVariant.DANGER else ButtonVariant.DARK, enabled = vm.canSave())
-}
-
-@Composable
 private fun InventoryModals(vm: InventoryViewModel, ingredients: List<Ingredient>) {
     val state by vm.state.collectAsState()
     val options = ingredients.map { it.id to "${it.name} (${it.baseUnit})" }
     val spaced = Arrangement.spacedBy(8.dp)
     when (state.mode) {
-        InventoryModal.RESTOCK -> PosModal(vm::close, "Stok masuk", "Harga beli wajib diisi; stok masuk otomatis membuat pembelian (utang usaha).", maxWidth = 384.dp, footer = { ModalFooter(vm, this) }) {
+        InventoryModal.RESTOCK -> PosModal(vm::close, "Stok masuk", "Harga beli wajib diisi; stok masuk otomatis membuat pembelian (utang usaha).", maxWidth = 384.dp, footer = { ModalActions(vm::close, vm::save, enabled = vm.canSave()) }) {
             val form = state.restock
             val selected = ingredients.firstOrNull { it.id == form.ingredientId }
             Column(verticalArrangement = spaced) {
                 Field("Bahan") { SelectField(form.ingredientId, { vm.setRestock(form.copy(ingredientId = it, unitId = "")) }, options) }
-                Pair2(
+                TwoColumns(
                     { Field("Jumlah") { NumberInput(form.quantity, { vm.setRestock(form.copy(quantity = it)) }) } },
                     {
                         Field("Satuan") {
@@ -235,7 +215,7 @@ private fun InventoryModals(vm: InventoryViewModel, ingredients: List<Ingredient
                 Field("Catatan") { TextInput(form.note, { vm.setRestock(form.copy(note = it)) }) }
             }
         }
-        InventoryModal.ADJUSTMENT -> PosModal(vm::close, "Penyesuaian stok", "Masukkan hasil hitung fisik. Selisih dicatat sebagai mutasi beralasan.", maxWidth = 384.dp, footer = { ModalFooter(vm, this) }) {
+        InventoryModal.ADJUSTMENT -> PosModal(vm::close, "Penyesuaian stok", "Masukkan hasil hitung fisik. Selisih dicatat sebagai mutasi beralasan.", maxWidth = 384.dp, footer = { ModalActions(vm::close, vm::save, enabled = vm.canSave()) }) {
             val form = state.adjustment
             Column(verticalArrangement = spaced) {
                 Field("Bahan") { SelectField(form.ingredientId, vm::pickAdjustmentIngredient, options) }
@@ -243,7 +223,7 @@ private fun InventoryModals(vm: InventoryViewModel, ingredients: List<Ingredient
                 Field("Alasan (wajib)") { TextInput(form.reason, { vm.setAdjustment(form.copy(reason = it)) }, "Contoh: stok opname") }
             }
         }
-        InventoryModal.WASTE -> PosModal(vm::close, "Catat waste", maxWidth = 384.dp, footer = { ModalFooter(vm, this, danger = true) }) {
+        InventoryModal.WASTE -> PosModal(vm::close, "Catat waste", maxWidth = 384.dp, footer = { ModalActions(vm::close, vm::save, enabled = vm.canSave(), danger = true) }) {
             val form = state.waste
             Column(verticalArrangement = spaced) {
                 Field("Bahan") { SelectField(form.ingredientId, { vm.setWaste(form.copy(ingredientId = it)) }, options) }
@@ -252,30 +232,30 @@ private fun InventoryModals(vm: InventoryViewModel, ingredients: List<Ingredient
                 Field("Catatan") { TextInput(form.note, { vm.setWaste(form.copy(note = it)) }) }
             }
         }
-        InventoryModal.BOUNDS -> PosModal(vm::close, "Batas biaya bahan", state.bounds.ingredient?.name, maxWidth = 384.dp, footer = { ModalFooter(vm, this) }) {
+        InventoryModal.BOUNDS -> PosModal(vm::close, "Batas biaya bahan", state.bounds.ingredient?.name, maxWidth = 384.dp, footer = { ModalActions(vm::close, vm::save, enabled = vm.canSave()) }) {
             val form = state.bounds
             Column(verticalArrangement = spaced) {
                 Field("Biaya rata-rata per satuan dasar") { NumberInput(form.costPerBaseUnit, { vm.setBounds(form.copy(costPerBaseUnit = it)) }) }
-                Pair2(
+                TwoColumns(
                     { Field("Batas bawah (opsional)") { NumberInput(form.minCostPerBaseUnit, { vm.setBounds(form.copy(minCostPerBaseUnit = it)) }, "kosong = tanpa batas") } },
                     { Field("Batas atas (opsional)") { NumberInput(form.maxCostPerBaseUnit, { vm.setBounds(form.copy(maxCostPerBaseUnit = it)) }, "kosong = tanpa batas") } },
                 )
                 T("Pembelian di luar batas akan ditolak. Hanya Pemilik/Manajer dengan izin stok yang dapat menyimpan.", 10, Lv.muted)
             }
         }
-        InventoryModal.NEW -> PosModal(vm::close, "Bahan baru", maxWidth = 384.dp, footer = { ModalFooter(vm, this) }) {
+        InventoryModal.NEW -> PosModal(vm::close, "Bahan baru", maxWidth = 384.dp, footer = { ModalActions(vm::close, vm::save, enabled = vm.canSave()) }) {
             val form = state.newIngredient
             Column(verticalArrangement = spaced) {
                 Field("Nama bahan") { TextInput(form.name, { vm.setNewIngredient(form.copy(name = it)) }) }
-                Pair2(
+                TwoColumns(
                     { Field("Satuan dasar") { SelectField(form.baseUnit, { vm.setNewIngredient(form.copy(baseUnit = it)) }, listOf("g" to "g", "ml" to "ml", "pcs" to "pcs")) } },
                     { Field("Harga per satuan dasar") { NumberInput(form.costPerBaseUnit, { vm.setNewIngredient(form.copy(costPerBaseUnit = it)) }) } },
                 )
-                Pair2(
+                TwoColumns(
                     { Field("Saldo awal") { NumberInput(form.initialStock, { vm.setNewIngredient(form.copy(initialStock = it)) }) } },
                     { Field("Batas minimum") { NumberInput(form.minStock, { vm.setNewIngredient(form.copy(minStock = it)) }) } },
                 )
-                Pair2(
+                TwoColumns(
                     { Field("Satuan beli (opsional)") { TextInput(form.purchaseUnitName, { vm.setNewIngredient(form.copy(purchaseUnitName = it)) }, "kg") } },
                     { Field("Konversi satuan beli") { NumberInput(form.purchaseUnitFactor, { vm.setNewIngredient(form.copy(purchaseUnitFactor = it)) }, "1000") } },
                 )

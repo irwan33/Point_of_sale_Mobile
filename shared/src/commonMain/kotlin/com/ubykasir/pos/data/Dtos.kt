@@ -129,10 +129,18 @@ data class ProductDto(
     val modifiers: List<ModifierDto> = emptyList(),
     val capacity: Double? = null,
     val stockStatus: String = "",
-    // Hanya untuk kartu langkah awal Beranda (isi resep, isi HPP).
-    val recipe: List<JsonElement> = emptyList(),
+    val recipe: List<RecipeLine> = emptyList(),
     val costPrice: Double? = null,
+    val hpp: Double? = null,
+    val marginPercent: Double? = null,
+    val limitingIngredient: LimitingIngredient? = null,
 )
+
+@Serializable
+data class RecipeLine(val ingredientId: String = "", val quantity: Double = 0.0)
+
+@Serializable
+data class LimitingIngredient(val ingredientName: String = "")
 
 @Serializable
 data class OrderItemModifierDto(val id: String = "", val modifierId: String? = null, val name: String = "", val price: Double = 0.0)

@@ -7,6 +7,14 @@ object Domain {
 
     val STAFF_TABS = listOf("home", "pos", "orders", "kds", "inv", "prod", "tables", "web", "rep", "bill", "fin", "set")
 
+    /** FEATURE_CATALOG (packages/shared/src/constants/saas.ts): nama fitur paket. */
+    val FEATURE_LABELS = mapOf(
+        "hpp" to "Resep & HPP", "qr" to "QR meja", "kds" to "Layar dapur (KDS)", "web" to "Pesanan website", "crm" to "Data pelanggan (CRM)",
+        "exp" to "Ekspor laporan", "inv" to "Inventori & stok", "mod" to "Modifier menu", "bal" to "Neraca", "cash" to "Hitung kas",
+        "close" to "Tutup periode", "buy" to "Pembelian & supplier", "asset" to "Aset tetap", "loan" to "Pinjaman", "equity" to "Modal pemilik",
+        "audit" to "Jejak audit", "multi" to "Multi-usaha", "backup" to "Ekspor lengkap",
+    )
+
     val STAFF_TAB_LABELS = mapOf(
         "home" to "Beranda", "pos" to "Kasir", "orders" to "Pesanan", "kds" to "Dapur", "inv" to "Inventory",
         "prod" to "Produk & HPP", "tables" to "Meja & QR", "web" to "Website", "rep" to "Laporan", "bill" to "Tagihan",

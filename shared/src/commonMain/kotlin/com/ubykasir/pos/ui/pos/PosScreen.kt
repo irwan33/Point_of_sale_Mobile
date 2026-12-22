@@ -396,7 +396,7 @@ private fun OrderTypeControls(vm: PosViewModel, staff: StaffDto, compact: Boolea
             Lv.ink, fontSize = fs(12),
         )
     }
-    if ((!qrEnabled && entitlements.data != null) || (qrEnabled && notInPlan)) FeatureNotice(staff, compact)
+    if ((!qrEnabled && entitlements.data != null) || (qrEnabled && notInPlan)) com.ubykasir.pos.ui.components.FeatureNotice(staff, "qr", compact)
     if (qrEnabled && tables.isError && !notInPlan) {
         val shape = RoundedCornerShape(8.dp)
         Row(
@@ -405,39 +405,6 @@ private fun OrderTypeControls(vm: PosViewModel, staff: StaffDto, compact: Boolea
         ) {
             T("Gagal memuat data meja.", 12, Lv.out)
             PosButton("Coba lagi", vm.tables::refresh, size = ButtonSize.SM, variant = ButtonVariant.GHOST)
-        }
-    }
-}
-
-/** feature-notice.tsx untuk fitur QR meja. */
-@Composable
-private fun FeatureNotice(staff: StaffDto, compact: Boolean) {
-    val text = "Fitur QR meja tersedia di paket yang lebih tinggi."
-    val uri = androidx.compose.ui.platform.LocalUriHandler.current
-    val store = com.ubykasir.pos.ui.shell.LocalStoreSlug.current
-    fun upgrade() = uri.openUri(com.ubykasir.pos.ui.shell.webUrl(store, "/app/billing"))
-    if (compact) {
-        Text(
-            buildAnnotatedString {
-                append(text)
-                if (staff.role == "OWNER") {
-                    append(" ")
-                    pushStyle(SpanStyle(color = Lv.ink, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline))
-                    append("Upgrade paket")
-                    pop()
-                }
-            },
-            Modifier.padding(bottom = 8.dp).then(if (staff.role == "OWNER") Modifier.clickable { upgrade() } else Modifier),
-            Lv.muted, fontSize = fs(10), lineHeight = fs(10) * 1.375f,
-        )
-    } else {
-        val shape = RoundedCornerShape(8.dp)
-        Row(
-            Modifier.padding(bottom = 12.dp).fillMaxWidth().clip(shape).background(Lv.soft).border(1.dp, Lv.line, shape).padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
-        ) {
-            T(text, 10, Lv.muted, modifier = Modifier.weight(1f))
-            if (staff.role == "OWNER") PosButton("Upgrade paket", ::upgrade, size = ButtonSize.SM, variant = ButtonVariant.GHOST)
         }
     }
 }

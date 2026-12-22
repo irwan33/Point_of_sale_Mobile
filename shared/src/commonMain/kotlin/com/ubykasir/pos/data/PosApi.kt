@@ -31,6 +31,16 @@ class PosApi(private val client: ApiClient) {
         client.get("/reports/top-products" + buildQuery("limit" to 5, "from" to from, "to" to to))
     suspend fun businesses(): BusinessesRevenue = client.get("/dashboard/businesses")
 
+    // Produk & HPP (apps/web/app/app/products).
+    suspend fun manageProducts(): List<ProductDto> = client.get("/products?limit=100&includeInactive=true")
+    suspend fun categories(): List<CategoryRef> = client.get("/categories?limit=100")
+    suspend fun createCategory(body: JsonObject): CategoryRef = client.send(HttpMethod.Post, "/categories", body)
+    suspend fun setProductChannels(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/products/${id.encodeURLPathPart()}/channels", body)
+    suspend fun createProduct(body: JsonObject): ProductDto = client.send(HttpMethod.Post, "/products", body)
+    suspend fun updateProduct(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/products/${id.encodeURLPathPart()}", body)
+    suspend fun deleteProduct(id: String): ProductDto = client.request(HttpMethod.Delete, "/products/${id.encodeURLPathPart()}", serializer<ProductDto>()).data
+    suspend fun saveRecipe(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Put, "/products/${id.encodeURLPathPart()}/recipe", body)
+
     // Inventori (apps/web/app/app/inventory).
     suspend fun ingredients(): List<Ingredient> = client.get("/ingredients?limit=100&active=true")
     suspend fun stockMovements(query: String): List<StockMovement> = client.get("/stock-movements$query")

@@ -21,6 +21,8 @@ import com.ubykasir.pos.ui.login.AccountStep
 import com.ubykasir.pos.ui.inventory.InventoryKpis
 import com.ubykasir.pos.ui.inventory.InventoryViewModel
 import com.ubykasir.pos.ui.inventory.inventoryKpis
+import com.ubykasir.pos.ui.products.ProductsViewModel
+import com.ubykasir.pos.ui.products.RecipeRow
 import com.ubykasir.pos.ui.orders.OrderDetailViewModel
 import com.ubykasir.pos.ui.orders.OrdersViewModel
 import com.ubykasir.pos.ui.orders.itemEditRules
@@ -59,6 +61,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -271,6 +274,108 @@ class ViewModelTest {
         assertEquals("g", created["baseUnit"]!!.jsonPrimitive.content)
         assertEquals(0, created["purchaseUnits"]!!.jsonArray.size)
         assertEquals(Toast("Bahan baru ditambahkan.", ToastTone.SUCCESS), shown.last())
+    }
+
+    @Test
+    fun productFormsSendWebBodies() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        fun sent() = requests.last { it.method != HttpMethod.Get }
+        fun body() = (sent().body as TextContent).text
+        var inventory = true
+        route("GET /entitlements") { """{"status":"ACTIVE","features":{"hpp":$inventory,"inv":$inventory,"qr":true}}""" }
+        route("GET /products") {
+            """[{"id":"p1","name":"Kopi","category":{"id":"c1","name":"Coffee"},"price":18000,"isTracked":true,"isActive":true,
+               "publishedChannels":{"POS":true,"QR":false,"WEB":true},"recipe":[{"ingredientId":"i1","quantity":0.5}],"hpp":6000,"marginPercent":66.7},
+               {"id":"p0","name":"Lama","isActive":false}]"""
+        }
+        route("GET /categories") { """[{"id":"c1","name":"Coffee"}]""" }
+        route("GET /ingredients") { "[]" }
+        route("PATCH /products/p1/channels") { """{"id":"p1"}""" }
+        route("POST /categories") { """{"id":"c2","name":"Tea"}""" }
+        route("POST /products") { """{"id":"p2","name":"Latte","price":25000,"isTracked":true,"recipe":[]}""" }
+        route("PUT /products/p2/recipe") { """{"id":"p2"}""" }
+        route("DELETE /products/p1") { """{"id":"p1","name":"Kopi"}""" }
+        val vm = ProductsViewModel(api, toasts, invalidations, now)
+        backgroundScope.launch { vm.products.state.collect {} }
+        backgroundScope.launch { vm.categories.state.collect {} }
+        backgroundScope.launch { vm.entitlements.state.collect {} }
+        runCurrent()
+        // Produk nonaktif (dihapus) disembunyikan.
+        assertEquals(listOf("p1"), vm.visibleProducts().map { it.id })
+        assertFalse(vm.manualHpp())
+
+        vm.toggleChannel(vm.visibleProducts()[0], "QR", true)
+        runCurrent()
+        assertEquals("""{"channels":["POS","QR","WEB"]}""", body())
+        assertEquals(Toast("Publikasi produk diperbarui.", ToastTone.SUCCESS), shown.last())
+
+        vm.openNew()
+        vm.setCategoryName("Tea")
+        vm.createCategory()
+        runCurrent()
+        assertEquals("""{"name":"Tea","sortOrder":0.0}""", body())
+        assertEquals("c2", vm.state.value.productForm.categoryId)
+
+        vm.setProductForm(vm.state.value.productForm.copy(name = "Latte", price = "0"))
+        assertFalse(vm.canCreate())
+        vm.setProductForm(vm.state.value.productForm.copy(price = "25000"))
+        vm.createProduct()
+        runCurrent()
+        val created = sent().json()
+        assertEquals(true, created["isTracked"]!!.jsonPrimitive.boolean)
+        assertNull(created["costPrice"])
+        assertNull(created["stockQty"])
+        assertEquals("[\"POS\",\"QR\",\"WEB\"]", created["publishedChannels"].toString())
+        assertEquals(Toast("Produk baru dibuat. Lengkapi resepnya.", ToastTone.SUCCESS), shown.last())
+        assertEquals("p2", vm.state.value.recipeProduct?.id)
+
+        // Resep: baris tanpa bahan atau qty <= 0 dibuang.
+        vm.addRecipeRow()
+        vm.updateRecipeRow(0, RecipeRow("i1", "2"))
+        vm.addRecipeRow()
+        vm.updateRecipeRow(1, RecipeRow("", "5"))
+        vm.addRecipeRow()
+        vm.updateRecipeRow(2, RecipeRow("i2", "0"))
+        vm.saveRecipe()
+        runCurrent()
+        assertEquals("""{"isTracked":true,"items":[{"ingredientId":"i1","quantity":2.0}]}""", body())
+
+        vm.askDelete(vm.visibleProducts()[0])
+        vm.deleteProduct()
+        runCurrent()
+        assertEquals(Toast("Produk Kopi dihapus.", ToastTone.SUCCESS), shown.last())
+
+        // Paket tanpa Inventori: HPP manual dan QTY bilangan bulat wajib.
+        inventory = false
+        route("POST /products") { """{"id":"p3","name":"Teh"}""" }
+        route("PATCH /products/p1") { """{"id":"p1"}""" }
+        val basic = ProductsViewModel(api, toasts, invalidations, now)
+        backgroundScope.launch { basic.entitlements.state.collect {} }
+        backgroundScope.launch { basic.categories.state.collect {} }
+        runCurrent()
+        assertTrue(basic.manualHpp())
+        basic.openNew()
+        basic.setProductForm(basic.state.value.productForm.copy(name = "Teh", price = "8000", stockQty = "1.5"))
+        assertFalse(basic.canCreate())
+        basic.setProductForm(basic.state.value.productForm.copy(stockQty = "3"))
+        basic.createProduct()
+        runCurrent()
+        val manual = sent().json()
+        assertEquals(false, manual["isTracked"]!!.jsonPrimitive.boolean)
+        assertEquals(3.0, manual["stockQty"]!!.jsonPrimitive.double)
+        assertNull(manual["costPrice"])
+        assertEquals(Toast("Produk baru dibuat.", ToastTone.SUCCESS), shown.last())
+        assertNull(basic.state.value.recipeProduct)
+
+        basic.openEdit(vm.visibleProducts()[0])
+        assertEquals("18000", basic.state.value.editForm.price)
+        assertFalse(basic.canEdit()) // stockQty kosong
+        basic.setEditForm(basic.state.value.editForm.copy(stockQty = "4"))
+        basic.saveEdit()
+        runCurrent()
+        assertEquals("null", sent().json()["costPrice"].toString())
+        assertEquals(Toast("Produk disimpan. HPP pesanan lama tidak berubah.", ToastTone.SUCCESS), shown.last())
     }
 
     @Test
