@@ -310,3 +310,7 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 
 ## Tahap 4.17: Hapus teks versi di Data dan sistem (commit a59e9f5)
 - Sama dengan web: baris "Versi MVP · PostgreSQL + Prisma + Fastify + Next.js" dihapus. Tes 86 lulus, 0 gagal.
+
+## Tahap 4.18: Tombol Edit produk di semua paket (commit 39d0c88)
+- Sama dengan web (repo web branch feat/product-edit-all-plans): Edit tampil di semua paket; paket Inventory tanpa HPP manual/QTY di form maupun PATCH; canEdit hanya memvalidasi HPP/QTY untuk HPP manual. Tes `productEditOnInventoryPlanSendsOnlyBasicFields`. Tes 87 lulus, 0 gagal.
+- Lanjutan (commit aec177c): uji di emulator tablet (Kopi Sore, Expert) menemukan tombol Hapus terpotong menjadi ".." karena kolom aksi (bobot 1.6) tidak muat 3 tombol; bobot kini 2.4 bila tombol Resep tampil. Bukti setelah perbaikan: setiap baris menampilkan Resep, Edit, Hapus utuh; form Edit menampilkan "HPP dihitung dari resep; ubah lewat tombol Resep." tanpa HPP per porsi dan QTY; ditutup dengan Batal tanpa menyimpan. Tes 87/0.

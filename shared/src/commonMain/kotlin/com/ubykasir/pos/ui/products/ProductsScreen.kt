@@ -111,7 +111,7 @@ private fun capacityText(product: ProductDto) = if (!product.isTracked) "∞" el
 private fun Actions(vm: ProductsViewModel, product: ProductDto, hpp: Boolean, manual: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (hpp) PosButton("Resep", { vm.openRecipe(product) }, size = ButtonSize.SM)
-        if (manual) PosButton("Edit", { vm.openEdit(product) }, size = ButtonSize.SM)
+        PosButton("Edit", { vm.openEdit(product) }, size = ButtonSize.SM)
         PosButton("Hapus", { vm.askDelete(product) }, size = ButtonSize.SM, textColor = Lv.out)
     }
 }
@@ -136,7 +136,7 @@ private fun ProductTable(vm: ProductsViewModel, products: List<ProductDto>, hpp:
         add("status" to ("Status" to false))
         add("aksi" to ("" to true))
     }
-    val weights = columns.map { (key) -> when { key == "produk" -> 1.8f; key == "aksi" -> 1.6f; key.startsWith("ch:") -> 0.7f; key == "status" -> 1.8f; else -> 1f } }
+    val weights = columns.map { (key) -> when { key == "produk" -> 1.8f; key == "aksi" -> if (hpp) 2.4f else 1.6f; key.startsWith("ch:") -> 0.7f; key == "status" -> 1.8f; else -> 1f } }
     DataTable(columns.map { it.second }, weights, products.size) { row, column ->
         val p = products[row]
         when (val key = columns[column].first) {
@@ -241,7 +241,7 @@ private fun ProductModals(vm: ProductsViewModel) {
     }
     state.editProduct?.let { product ->
         PosModal(
-            vm::closeEdit, "Edit ${product.name}", "Mengubah HPP tidak mengubah HPP pesanan yang sudah dikonfirmasi.", maxWidth = 384.dp,
+            vm::closeEdit, "Edit ${product.name}", if (manual) "Mengubah HPP tidak mengubah HPP pesanan yang sudah dikonfirmasi." else "HPP dihitung dari resep; ubah lewat tombol Resep.", maxWidth = 384.dp,
             footer = { ModalActions(vm::closeEdit, vm::saveEdit, if (state.saving) "Menyimpan..." else "Simpan", vm.canEdit()) },
         ) { ProductFields(state.editForm, vm::setEditForm, categories, manual, state.imageUploading, vm::uploadImage) }
     }

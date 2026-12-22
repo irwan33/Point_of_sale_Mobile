@@ -1551,6 +1551,29 @@ class ViewModelTest {
     }
 
     @Test
+    fun productEditOnInventoryPlanSendsOnlyBasicFields() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /products") { """[{"id":"p1","name":"Nasi","price":20000,"isTracked":true,"isActive":true,"category":{"id":"c1","name":"Paket"},"recipe":[{"ingredientId":"i1","ingredientName":"Ayam","quantity":1}]}]""" }
+        route("GET /entitlements") { """{"features":{"inv":true,"hpp":true}}""" }
+        route("PATCH /products/p1") { """{"id":"p1"}""" }
+        val vm = ProductsViewModel(api, toasts, invalidations, now)
+        backgroundScope.launch { vm.products.state.collect {} }
+        backgroundScope.launch { vm.entitlements.state.collect {} }
+        runCurrent()
+        assertFalse(vm.manualHpp())
+        vm.openEdit(vm.visibleProducts()[0])
+        vm.setEditForm(vm.state.value.editForm.copy(name = "Nasi Ayam"))
+        assertTrue(vm.canEdit()) // QTY kosong tidak menghalangi di paket Inventory
+        vm.saveEdit()
+        runCurrent()
+        val body = requests.last { it.method == HttpMethod.Patch }.json()
+        assertEquals(setOf("name", "description", "categoryId", "price", "imageUrl"), body.keys)
+        assertEquals("Nasi Ayam", body["name"]!!.jsonPrimitive.content)
+        assertEquals(Toast("Produk disimpan.", ToastTone.SUCCESS), shown.last())
+    }
+
+    @Test
     fun productImageUploadFillsOpenFormAndShowsErrors() = runTest {
         val now = setup()
         session.signIn("kopisore", "jwt-1")
