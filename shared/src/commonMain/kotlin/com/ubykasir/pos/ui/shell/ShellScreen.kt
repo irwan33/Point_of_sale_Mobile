@@ -205,6 +205,7 @@ fun ShellScreen(slug: String, staff: StaffDto, onLogout: () -> Unit, onSwitchTen
                     Box(Modifier.fillMaxWidth().height(1.dp).background(border))
                 }
             }
+            vm.offline?.let { OfflineBanner(it, sm) }
             val watch = vm.watchesServiceCalls(entitlements?.features)
             // Tunggu entitlements termuat: sebelum itu fitur QR belum diketahui.
             if (entitlements != null) LaunchedEffect(watch) { vm.syncPush(watch) }
@@ -288,5 +289,41 @@ private fun ServiceCallBanner(vm: ShellViewModel, sm: Boolean) {
         }
         if (calls.size > 3) T("+${calls.size - 3} permintaan lain di Meja & QR", 11, Lv.muted, modifier = Modifier.padding(start = if (sm) 20.dp else 16.dp, bottom = 6.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(Lv.line))
+    }
+}
+
+/** Status mode offline Kasir: offline/menyinkronkan, jumlah antrean, dan pesanan yang ditolak server. */
+@Composable
+private fun OfflineBanner(store: com.ubykasir.pos.data.OfflineStore, sm: Boolean) {
+    val offline by store.offline.collectAsState()
+    val pending by store.pending.collectAsState()
+    val failed = pending.filter { it.error != null }
+    val waiting = pending.size - failed.size
+    var open by remember { mutableStateOf(false) }
+    if (!offline && pending.isEmpty()) return
+    val text = buildList {
+        add(if (offline) "Offline · memakai data terakhir" else "Online · menyinkronkan")
+        if (waiting > 0) add("$waiting pesanan menunggu sinkron")
+        if (failed.isNotEmpty()) add("${failed.size} gagal")
+    }.joinToString(" · ")
+    Row(
+        Modifier.fillMaxWidth().background(if (offline) Lv.soft else Lv.okBg).padding(horizontal = if (sm) 20.dp else 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        T(text, 12, if (failed.isNotEmpty()) Lv.out else Lv.muted, FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2)
+        if (failed.isNotEmpty()) PosButton("Lihat", { open = true }, size = ButtonSize.SM, variant = ButtonVariant.SOFT)
+    }
+    if (open) com.ubykasir.pos.ui.components.PosModal({ open = false }, "Pesanan gagal sinkron", "Server menolak pesanan offline ini. Periksa alasannya, lalu coba lagi atau hapus.") {
+        if (failed.isEmpty()) T("Tidak ada pesanan gagal.", 13, Lv.muted)
+        failed.forEach { order ->
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                T("${order.tempNo} · ${com.ubykasir.pos.core.money.formatIDR(order.total)} · ${formatTime(order.createdAt)}", 13, Lv.ink, FontWeight.Bold)
+                T(order.error.orEmpty(), 12, Lv.out)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PosButton("Coba lagi", { store.retry(order.tempNo) }, size = ButtonSize.SM, variant = ButtonVariant.SOFT)
+                    PosButton("Hapus", { store.discard(order.tempNo) }, size = ButtonSize.SM, variant = ButtonVariant.DANGER)
+                }
+            }
+        }
     }
 }

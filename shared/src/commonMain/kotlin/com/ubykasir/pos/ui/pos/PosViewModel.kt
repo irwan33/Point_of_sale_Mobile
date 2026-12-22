@@ -12,6 +12,17 @@ import com.ubykasir.pos.core.money.discountText
 import com.ubykasir.pos.core.money.lineUnitPrice
 import com.ubykasir.pos.data.ApiException
 import com.ubykasir.pos.data.CreateOrderBody
+import kotlin.time.Instant
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.KSerializer
+import com.ubykasir.pos.data.TableDto
+import com.ubykasir.pos.data.ReceiptStore
+import com.ubykasir.pos.data.ReceiptResponse
+import com.ubykasir.pos.data.PendingOrder
+import com.ubykasir.pos.data.OrderItemModifierDto
+import com.ubykasir.pos.data.OrderItemDto
+import com.ubykasir.pos.data.OfflineStore
+import com.ubykasir.pos.data.Entitlements
 import com.ubykasir.pos.data.OrderDto
 import com.ubykasir.pos.data.OrderLineBody
 import com.ubykasir.pos.data.OrderSummaryDto
@@ -61,6 +72,15 @@ val POS_PAYMENT_METHODS = listOf("CASH", "QRIS", "CARD", "UNPAID", "COMPLIMENT")
 @OptIn(ExperimentalUuidApi::class)
 fun createIdempotencyKey(prefix: String = "ik"): String = "${prefix}_${Uuid.random()}"
 
+/** Kunci pesanan kasir memuat nomor sementara (OFF-7K3Q) agar pesanan offline bisa dicari di Pesanan setelah sinkron. */
+@OptIn(ExperimentalUuidApi::class)
+fun createPosOrderKey(): String {
+    val code = Uuid.random().toHexString().take(4).uppercase()
+    return "OFF-$code-${Uuid.random()}"
+}
+
+fun tempOrderNo(idempotencyKey: String): String = idempotencyKey.take(8)
+
 data class PosState(
     val category: String = "All",
     val search: String = "",
@@ -81,7 +101,7 @@ data class PosState(
     val itemNote: String = "",
     val itemQuantity: Int = 1,
     val confirmedOrder: OrderDto? = null,
-    val idempotencyKey: String = createIdempotencyKey("pos"),
+    val idempotencyKey: String = createPosOrderKey(),
     val creating: Boolean = false,
     val adding: Boolean = false,
 ) {
@@ -100,9 +120,13 @@ class PosViewModel(
     private val api: PosApi,
     private val toasts: Toasts,
     private val invalidations: Invalidations,
-    now: Now = Now.System,
+    private val now: Now = Now.System,
     private val printer: PrintService? = null,
+    private val offline: OfflineStore? = null,
 ) : ViewModel() {
+    private suspend fun <T> cache(name: String, serializer: KSerializer<T>, fetch: suspend () -> T): T =
+        offline?.cached(name, serializer, fetch) ?: fetch()
+
     private val _state = MutableStateFlow(PosState())
     val state: StateFlow<PosState> = _state
     private val _events = MutableSharedFlow<PosEvent>(extraBufferCapacity = 4)
@@ -111,9 +135,9 @@ class PosViewModel(
     val addTarget = Query(viewModelScope, now = now::millis, keys = setOf("order:$addTo"), invalidations = invalidations) {
         addTo?.let { api.order(it) }
     }
-    val store = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("store"), invalidations = invalidations) { api.store() }
-    val entitlements = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("entitlements"), invalidations = invalidations) { api.entitlements() }
-    val products = Query(viewModelScope, intervalMs = 20_000, now = now::millis, keys = setOf("products"), invalidations = invalidations) { api.products() }
+    val store = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("store"), invalidations = invalidations) { cache("store", StoreDto.serializer()) { api.store() } }
+    val entitlements = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("entitlements"), invalidations = invalidations) { cache("entitlements", Entitlements.serializer()) { api.entitlements() } }
+    val products = Query(viewModelScope, intervalMs = 20_000, now = now::millis, keys = setOf("products"), invalidations = invalidations) { cache("products", ListSerializer(ProductDto.serializer())) { api.products() } }
     /** Gagal memuat meja karena fitur tidak ada di paket (isFeatureNotInPlanError di web). */
     private val _tablesNotInPlan = MutableStateFlow(false)
     val tablesNotInPlan: StateFlow<Boolean> = _tablesNotInPlan
@@ -121,7 +145,7 @@ class PosViewModel(
     val tables = Query(viewModelScope, now = now::millis, keys = setOf("tables"), invalidations = invalidations) {
         if (!qrEnabled) return@Query emptyList()
         try {
-            api.tables(activeOnly = true).also { _tablesNotInPlan.value = false }
+            cache("tables", ListSerializer(TableDto.serializer())) { api.tables(activeOnly = true) }.also { _tablesNotInPlan.value = false }
         } catch (error: ApiException) {
             _tablesNotInPlan.value = error.code == "fitur_tidak_tersedia"
             throw error
@@ -311,17 +335,17 @@ class PosViewModel(
     }
 
     /** Setelah Konfirmasi Order: struk ke printer kasir, tiket ke printer dapur sesuai kategori produk. */
-    private suspend fun autoPrint(printer: PrintService, order: OrderDto) = try {
-        buildPrintJobs(printer.state.value, order).let(printer::printJobs)
+    private suspend fun autoPrint(printer: PrintService, order: OrderDto, receipt: suspend () -> ReceiptResponse = { api.receipt(order.orderNo) }) = try {
+        buildPrintJobs(printer.state.value, order, receipt).let(printer::printJobs)
     } catch (error: Exception) {
         toasts.show("Gagal menyiapkan cetakan: ${error.message ?: "coba Cetak Struk"}", ToastTone.ERROR)
     }
 
-    private suspend fun buildPrintJobs(setup: PrintService.State, order: OrderDto): List<Pair<PrinterDevice, ByteArray>> {
+    private suspend fun buildPrintJobs(setup: PrintService.State, order: OrderDto, receipt: suspend () -> ReceiptResponse): List<Pair<PrinterDevice, ByteArray>> {
         val jobs = mutableListOf<Pair<PrinterDevice, ByteArray>>()
         setup.selected?.let { device ->
             try {
-                jobs += device to escPos(receiptLines(api.receipt(order.orderNo)))
+                jobs += device to escPos(receiptLines(receipt()))
             } catch (error: Exception) {
                 toasts.show("Struk belum tercetak: ${apiErrorMessage(error)}", ToastTone.ERROR)
             }
@@ -358,7 +382,7 @@ class PosViewModel(
                     it.copy(
                         creating = false, confirmedOrder = result.order, paymentOpen = false, orderOpen = false, cart = emptyList(),
                         discountInput = "0", discountPercent = 0.0, note = "", tableId = "", orderType = "DINE_IN",
-                        paymentMethod = "CASH", complimentReason = "", idempotencyKey = createIdempotencyKey("pos"),
+                        paymentMethod = "CASH", complimentReason = "", idempotencyKey = createPosOrderKey(),
                     )
                 }
                 correctPaymentMethod()
@@ -367,6 +391,11 @@ class PosViewModel(
                 printer?.let { p -> viewModelScope.launch { autoPrint(p, result.order) } }
                 invalidations.invalidate("products", "orders", "dashboard", "tables", "ingredients")
             } catch (error: Exception) {
+                // Jaringan putus atau lemah: simpan ke antrean offline (kunci sama, jadi aman bila server sebenarnya sudah menerima).
+                if (offline != null && error is ApiException && error.status == 0) {
+                    saveOffline(s)
+                    return@launch
+                }
                 _state.update { it.copy(creating = false) }
                 toasts.show(apiErrorMessage(error), ToastTone.ERROR)
                 invalidations.invalidate("products")
@@ -378,6 +407,66 @@ class PosViewModel(
                 }
             }
         }
+    }
+
+    /** Pesanan offline: struk dan tiket dapur dicetak dari data lokal dengan nomor sementara. */
+    private suspend fun saveOffline(s: PosState) {
+        val order = localOrder(s)
+        offline?.enqueue(
+            PendingOrder(
+                tempNo = order.orderNo, total = order.total, createdAt = order.createdAt,
+                body = CreateOrderBody(
+                    idempotencyKey = s.idempotencyKey, type = s.orderType,
+                    tableId = if (s.orderType == "DINE_IN") s.tableId else null,
+                    onlinePlatform = if (s.orderType == "ONLINE") s.onlinePlatform else null,
+                    note = s.note, discountPercent = s.discountPercent, paymentMethod = s.paymentMethod,
+                    complimentReason = if (s.isCompliment) s.complimentReason.trim() else null,
+                    offlineAt = order.createdAt, lines = lines(),
+                ),
+            ),
+        )
+        _state.update {
+            it.copy(
+                creating = false, confirmedOrder = order, paymentOpen = false, orderOpen = false, cart = emptyList(),
+                discountInput = "0", discountPercent = 0.0, note = "", tableId = "", orderType = "DINE_IN",
+                paymentMethod = "CASH", complimentReason = "", idempotencyKey = createPosOrderKey(),
+            )
+        }
+        correctPaymentMethod()
+        toasts.show("Offline: pesanan ${order.orderNo} disimpan dan dikirim otomatis saat online.", ToastTone.SUCCESS)
+        val store = store.value.data
+        printer?.let { p ->
+            viewModelScope.launch {
+                autoPrint(p, order) {
+                    ReceiptResponse(order, ReceiptStore(store?.name.orEmpty(), store?.address.orEmpty(), store?.city.orEmpty(), store?.phone.orEmpty(), store?.email.orEmpty()), store?.receipt, order.createdAt)
+                }
+            }
+        }
+    }
+
+    /** Pesanan versi perangkat untuk struk/tiket offline; total memakai perhitungan yang sama dengan server. */
+    fun localOrder(s: PosState = _state.value): OrderDto {
+        val totals = totals()
+        val method = if (s.paymentMethod == "UNPAID") null else s.paymentMethod
+        val paid = if (method == null) "UNPAID" else "PAID"
+        return OrderDto(
+            orderNo = tempOrderNo(s.idempotencyKey), channel = "POS", type = s.orderType,
+            typeLabel = Domain.ORDER_TYPE_LABELS[s.orderType] ?: s.orderType,
+            tableId = s.tableId.takeIf { s.orderType == "DINE_IN" && it.isNotEmpty() },
+            tableName = tables.value.data?.firstOrNull { it.id == s.tableId && s.orderType == "DINE_IN" }?.name,
+            note = s.note, subtotal = totals.subtotal, discountPercent = if (s.isCompliment) 100.0 else s.discountPercent,
+            discountAmount = totals.discountAmount, serviceAmount = totals.serviceAmount, taxAmount = totals.taxAmount,
+            roundingAmount = totals.roundingAmount, total = totals.total, status = "CONFIRMED",
+            paymentStatus = paid, paymentStatusLabel = Domain.PAYMENT_STATUS_LABELS[paid].orEmpty(),
+            paymentMethod = method, paymentMethodLabel = method?.let { Domain.PAYMENT_METHOD_LABELS[it] },
+            createdAt = Instant.fromEpochMilliseconds(now.millis()).toString(),
+            items = s.cart.map { line ->
+                OrderItemDto(
+                    productId = line.productId, name = line.name, unitPrice = line.unitPrice, quantity = line.quantity, note = line.note,
+                    lineTotal = line.unitPrice * line.quantity, modifiers = line.modifierNames.map { OrderItemModifierDto(name = it) },
+                )
+            },
+        )
     }
 
     private fun addItems(target: String) {

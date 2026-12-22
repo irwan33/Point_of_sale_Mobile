@@ -667,6 +667,8 @@ data class CreateOrderBody(
     val discountPercent: Double,
     val paymentMethod: String,
     val complimentReason: String? = null,
+    /** Jam penjualan di perangkat; hanya untuk pesanan dari antrean offline. */
+    val offlineAt: String? = null,
     val lines: List<OrderLineBody>,
 )
 

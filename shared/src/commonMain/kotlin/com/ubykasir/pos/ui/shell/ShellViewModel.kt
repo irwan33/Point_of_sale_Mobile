@@ -6,6 +6,7 @@ import com.ubykasir.pos.core.model.visibleTabs
 import com.ubykasir.pos.data.AccountAuth
 import com.ubykasir.pos.data.ApiConfig
 import com.ubykasir.pos.data.DashboardServiceRequest
+import com.ubykasir.pos.data.OfflineStore
 import com.ubykasir.pos.data.PosApi
 import com.ubykasir.pos.data.StaffDto
 import com.ubykasir.pos.data.apiErrorMessage
@@ -44,6 +45,7 @@ class ShellViewModel(
     now: Now = Now.System,
     private val toasts: Toasts? = null,
     private val pushToken: suspend () -> Pair<String, String>? = ::devicePushToken,
+    val offline: OfflineStore? = null,
 ) : ViewModel() {
     val store = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("store"), invalidations = invalidations) { api.store() }
     val entitlements = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("entitlements"), invalidations = invalidations) { api.entitlements() }
