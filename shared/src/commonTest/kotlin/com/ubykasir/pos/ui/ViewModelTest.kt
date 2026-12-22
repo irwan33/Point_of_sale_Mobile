@@ -28,6 +28,11 @@ import com.ubykasir.pos.ui.tables.TablesViewModel
 import com.ubykasir.pos.ui.tables.tableCounts
 import com.ubykasir.pos.ui.tables.tableDetail
 import com.ubykasir.pos.ui.tables.tablePill
+import com.ubykasir.pos.ui.website.WebsiteViewModel
+import com.ubykasir.pos.ui.billing.BillingViewModel
+import com.ubykasir.pos.ui.billing.invoiceTone
+import com.ubykasir.pos.ui.billing.planTargets
+import com.ubykasir.pos.ui.components.BadgeTone
 import com.ubykasir.pos.ui.orders.OrderDetailViewModel
 import com.ubykasir.pos.ui.orders.OrdersViewModel
 import com.ubykasir.pos.ui.orders.itemEditRules
@@ -434,6 +439,71 @@ class ViewModelTest {
         assertEquals(Toast("Semua pesanan meja dilunasi.", ToastTone.SUCCESS), shown.last())
         vm.closeSession(tables[0]); runCurrent()
         assertEquals(Toast("Sesi meja ditutup.", ToastTone.SUCCESS), shown.last())
+    }
+
+    @Test
+    fun websiteTogglesAndSyncMatchWeb() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        fun sent() = requests.last { it.method != HttpMethod.Get }
+        val invalidated = mutableListOf<Set<String>>()
+        backgroundScope.launch { invalidations.events.collect { invalidated += it } }
+        route("GET /store") { """{"slug":"kopisore","settings":{"qrEnabled":true,"webEnabled":false}}""" }
+        route("GET /channels/sync") {
+            """[{"id":"c1","channel":"QR","channelLabel":"QR meja","status":"OK","statusLabel":"Tersinkron"},
+                {"id":"c2","channel":"WEB","channelLabel":"Website","status":"FAIL","statusLabel":"Gagal"}]"""
+        }
+        route("GET /products") { """[{"id":"p1","name":"Kopi","publishedChannels":{"WEB":true}},{"id":"p2","name":"Teh","publishedChannels":{"WEB":false}}]""" }
+        route("PATCH /store/settings") { "{}" }
+        route("POST /channels/QR/status") { "{}" }
+        route("POST /channels/WEB/resync") { "{}" }
+        val vm = WebsiteViewModel(api, toasts, invalidations, now)
+        backgroundScope.launch { vm.products.state.collect {} }
+        backgroundScope.launch { vm.syncs.state.collect {} }
+        runCurrent()
+        assertEquals(listOf("p1"), vm.webProducts().map { it.id })
+
+        vm.setSetting("qrEnabled", false)
+        runCurrent()
+        assertEquals("""{"qrEnabled":false}""", (sent().body as TextContent).text)
+        assertEquals(Toast("Pengaturan kanal disimpan.", ToastTone.SUCCESS), shown.last())
+        assertEquals(setOf("store", "public-store"), invalidated.last())
+
+        val syncs = vm.syncs.value.data!!
+        vm.sync(syncs[0])
+        runCurrent()
+        assertEquals("""{"status":"FAIL"}""", (sent().body as TextContent).text)
+        vm.sync(syncs[1])
+        runCurrent()
+        assertTrue(sent().url.encodedPath.endsWith("/channels/WEB/resync"))
+        assertEquals(Toast("Status sinkronisasi diperbarui.", ToastTone.SUCCESS), shown.last())
+        assertEquals(setOf("channels"), invalidated.last())
+    }
+
+    @Test
+    fun billingReadAndPlanSwitchMatchWeb() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        fun sent() = requests.last { it.method != HttpMethod.Get }
+        val invalidated = mutableListOf<Set<String>>()
+        backgroundScope.launch { invalidations.events.collect { invalidated += it } }
+        route("POST /billing/notifications/read") { "{}" }
+        route("POST /billing/plan") { """{"plan":{"code":"BASIC","name":"Basic"}}""" }
+        val vm = BillingViewModel(api, toasts, invalidations, now)
+        assertEquals(listOf("USAHA"), planTargets("BASIC"))
+        assertEquals(emptyList(), planTargets("TRIAL_X"))
+        assertEquals(listOf(BadgeTone.OK, BadgeTone.MUTED, BadgeTone.OUT, BadgeTone.LOW), listOf("PAID", "CANCELLED", "OVERDUE", "UNPAID").map(::invoiceTone))
+
+        vm.markRead()
+        runCurrent()
+        assertEquals("{}", (sent().body as TextContent).text)
+        assertEquals(setOf("billing-notifications"), invalidated.last())
+
+        vm.switchPlan("BASIC")
+        runCurrent()
+        assertEquals("""{"plan":"BASIC"}""", (sent().body as TextContent).text)
+        assertEquals(Toast("Paket diganti ke Basic. Berlaku sekarang.", ToastTone.SUCCESS), shown.last())
+        assertEquals(setOf("*"), invalidated.last())
     }
 
     @Test

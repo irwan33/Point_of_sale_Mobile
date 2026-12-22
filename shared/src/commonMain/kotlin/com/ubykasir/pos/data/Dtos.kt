@@ -251,6 +251,59 @@ data class OrderSummaryDto(
 )
 
 @Serializable
+data class BankAccount(val id: String = "", val bankName: String = "", val accountNumber: String = "", val accountHolderName: String = "")
+
+@Serializable
+data class BillBusiness(val slug: String = "", val name: String = "", val current: Boolean = false, val planName: String = "", val trialEndsAt: String? = null, val amount: Double = 0.0)
+
+@Serializable
+data class SubscriptionBill(val total: Double = 0.0, val businesses: List<BillBusiness> = emptyList())
+
+@Serializable
+data class BillingOverview(
+    val status: String = "",
+    val planName: String = "",
+    val subscriptionEndsAt: String? = null,
+    val graceEndsAt: String? = null,
+    val openInvoiceCount: Int = 0,
+    val openInvoiceTotal: Double = 0.0,
+    val bankAccounts: List<BankAccount> = emptyList(),
+    val subscriptionBill: SubscriptionBill = SubscriptionBill(),
+)
+
+@Serializable
+data class InvoiceProof(val id: String = "", val originalName: String = "")
+
+@Serializable
+data class InvoicePayment(val id: String = "", val amount: Double = 0.0, val paidAt: String = "")
+
+@Serializable
+data class Invoice(
+    val id: String = "",
+    val invoiceNo: String = "",
+    val planName: String = "",
+    val periodStart: String = "",
+    val periodEnd: String = "",
+    val dueAt: String = "",
+    val baseAmount: Double = 0.0,
+    val uniqueCode: Int = 0,
+    val totalAmount: Double = 0.0,
+    val status: String = "",
+    val rejectionReason: String? = null,
+    val proofs: List<InvoiceProof> = emptyList(),
+    val payments: List<InvoicePayment> = emptyList(),
+)
+
+@Serializable
+data class TenantNotification(val id: String = "", val type: String = "", val title: String = "", val message: String = "", val readAt: String? = null, val createdAt: String = "")
+
+@Serializable
+data class NotificationList(val items: List<TenantNotification> = emptyList(), val unreadCount: Int = 0)
+
+@Serializable
+data class ChannelSync(val id: String = "", val channel: String = "", val channelLabel: String = "", val status: String = "", val statusLabel: String = "")
+
+@Serializable
 data class TableSession(val id: String = "", val status: String = "")
 
 @Serializable

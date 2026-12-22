@@ -62,7 +62,7 @@ class Query<T>(
 
     init {
         if (invalidations != null && keys.isNotEmpty()) {
-            scope.launch { invalidations.events.collect { invalidated -> if (invalidated.any { it in keys }) refresh() } }
+            scope.launch { invalidations.events.collect { invalidated -> if ("*" in invalidated || invalidated.any { it in keys }) refresh() } }
         }
     }
 
@@ -111,6 +111,7 @@ class Query<T>(
 }
 
 /** invalidateQueries di web: kunci yang dibatalkan dimuat ulang oleh setiap Query yang memakainya. */
+/** `invalidateQueries()` tanpa kunci di web = kunci "*" (semua query dimuat ulang). */
 class Invalidations {
     private val _events = MutableSharedFlow<Set<String>>(extraBufferCapacity = 16)
     val events = _events

@@ -31,6 +31,20 @@ class PosApi(private val client: ApiClient) {
         client.get("/reports/top-products" + buildQuery("limit" to 5, "from" to from, "to" to to))
     suspend fun businesses(): BusinessesRevenue = client.get("/dashboard/businesses")
 
+    // Tagihan (apps/web/app/app/billing).
+    suspend fun billingOverview(): BillingOverview = client.get("/billing/overview")
+    suspend fun invoices(): List<Invoice> = client.get("/billing/invoices?limit=30")
+    suspend fun invoice(id: String): Invoice = client.get("/billing/invoices/${id.encodeURLPathPart()}")
+    suspend fun billingNotifications(): NotificationList = client.get("/billing/notifications")
+    suspend fun markNotificationsRead(): JsonElement = client.send(HttpMethod.Post, "/billing/notifications/read", JsonObject(emptyMap()))
+    suspend fun switchPlan(body: JsonObject): Entitlements = client.send(HttpMethod.Post, "/billing/plan", body)
+
+    // Website (apps/web/app/app/website) dan Pengaturan.
+    suspend fun updateStoreSettings(body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/store/settings", body)
+    suspend fun channelSyncs(): List<ChannelSync> = client.get("/channels/sync")
+    suspend fun setChannelStatus(channel: String, body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/channels/${channel.encodeURLPathPart()}/status", body)
+    suspend fun resyncChannel(channel: String): JsonElement = client.request(HttpMethod.Post, "/channels/${channel.encodeURLPathPart()}/resync", serializer<JsonElement>()).data
+
     // Meja & QR (apps/web/app/app/tables).
     private fun tablePath(id: String, action: String) = "/tables/${id.encodeURLPathPart()}/$action"
     suspend fun createTable(body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/tables", body)
