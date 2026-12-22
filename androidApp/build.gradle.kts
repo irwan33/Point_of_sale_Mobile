@@ -37,3 +37,13 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines.core)
 }
+
+// Nama berkas APK selalu "ubykasir.apk" (debug di apk/debug/, rilis di apk/release/).
+// Variant API publik belum punya setter nama berkas; VariantOutputImpl adalah cara yang dipakai AGP sendiri.
+androidComponents {
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            (output as? com.android.build.api.variant.impl.VariantOutputImpl)?.outputFileName?.set("ubykasir.apk")
+        }
+    }
+}
