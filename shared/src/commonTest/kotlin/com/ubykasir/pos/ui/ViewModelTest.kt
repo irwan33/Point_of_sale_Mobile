@@ -1406,6 +1406,34 @@ class ViewModelTest {
     }
 
     @Test
+    fun shellOfflineKeepsStoreNameAndPlanTabs() = runTest {
+        val now = setup()
+        session.signIn("anf", "jwt-1")
+        route("GET /store") { """{"name":"anf"}""" }
+        route("GET /entitlements") { """{"features":{"inv":false,"qr":true}}""" }
+        val offline = com.ubykasir.pos.data.OfflineStore(MemoryPreferences(), session, api, toasts, invalidations, backgroundScope)
+        val owner = com.ubykasir.pos.data.StaffDto(id = "st1", name = "Ani", role = "OWNER")
+        fun shell() = com.ubykasir.pos.ui.shell.ShellViewModel(owner, api, com.ubykasir.pos.data.AccountAuth(engine, session), invalidations, now, toasts, offline = offline)
+        val online = shell()
+        backgroundScope.launch { online.store.state.collect {} }
+        backgroundScope.launch { online.entitlements.state.collect {} }
+        runCurrent()
+        val tabs = online.tabs(online.entitlements.value.data?.features)
+
+        val down: () -> Pair<HttpStatusCode, String> = { throw IllegalStateException("tidak ada koneksi") }
+        routes["GET /store"] = down
+        routes["GET /entitlements"] = down
+        val offlineShell = shell()
+        backgroundScope.launch { offlineShell.store.state.collect {} }
+        backgroundScope.launch { offlineShell.entitlements.state.collect {} }
+        runCurrent()
+        assertEquals("anf", offlineShell.store.value.data?.name)
+        assertEquals(tabs, offlineShell.tabs(offlineShell.entitlements.value.data?.features))
+        assertFalse("inv" in tabs)
+        assertTrue("tables" in tabs)
+    }
+
+    @Test
     fun serviceCallsSoundOnlyForNewCallsAndServe() = runTest {
         val now = setup()
         session.signIn("kopisore", "jwt-1")
