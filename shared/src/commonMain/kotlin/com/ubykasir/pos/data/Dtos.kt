@@ -251,6 +251,15 @@ data class OrderSummaryDto(
 )
 
 @Serializable
+data class TableSession(val id: String = "", val status: String = "")
+
+@Serializable
+data class TableQr(val dataUrl: String? = null, val url: String? = null, val token: String? = null)
+
+@Serializable
+data class TableQrItem(val id: String = "", val name: String = "", val url: String? = null, val dataUrl: String? = null)
+
+@Serializable
 data class TableStatus(val code: String = "", val label: String = "")
 
 @Serializable
@@ -263,6 +272,8 @@ data class TableDto(
     val area: String = "",
     val areaLabel: String = "",
     val isActive: Boolean = true,
+    val token: String? = null,
+    val session: TableSession? = null,
     val status: TableStatus = TableStatus(),
     val orderCount: Int = 0,
     val pendingConfirmationCount: Int = 0,

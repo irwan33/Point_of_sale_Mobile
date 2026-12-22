@@ -23,6 +23,11 @@ import com.ubykasir.pos.ui.inventory.InventoryViewModel
 import com.ubykasir.pos.ui.inventory.inventoryKpis
 import com.ubykasir.pos.ui.products.ProductsViewModel
 import com.ubykasir.pos.ui.products.RecipeRow
+import com.ubykasir.pos.ui.tables.TableCounts
+import com.ubykasir.pos.ui.tables.TablesViewModel
+import com.ubykasir.pos.ui.tables.tableCounts
+import com.ubykasir.pos.ui.tables.tableDetail
+import com.ubykasir.pos.ui.tables.tablePill
 import com.ubykasir.pos.ui.orders.OrderDetailViewModel
 import com.ubykasir.pos.ui.orders.OrdersViewModel
 import com.ubykasir.pos.ui.orders.itemEditRules
@@ -376,6 +381,59 @@ class ViewModelTest {
         runCurrent()
         assertEquals("null", sent().json()["costPrice"].toString())
         assertEquals(Toast("Produk disimpan. HPP pesanan lama tidak berubah.", ToastTone.SUCCESS), shown.last())
+    }
+
+    @Test
+    fun tablesActionsMatchWeb() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        fun sent() = requests.last { it.method != HttpMethod.Get }
+        val invalidated = mutableListOf<Set<String>>()
+        backgroundScope.launch { invalidations.events.collect { invalidated += it } }
+        route("GET /tables") {
+            """[{"id":"t1","name":"Meja 01","area":"INDOOR","areaLabel":"Indoor","isActive":true,"status":{"code":"BILL","label":"Minta bill"},
+                 "session":{"id":"s1","status":"OPEN"},"currentOrderCount":2,"currentTotal":54000,"unpaidTotal":54000},
+                {"id":"t2","name":"Meja 02","area":"OUTDOOR","areaLabel":"Outdoor","isActive":true,"status":{"code":"EMPTY","label":"Kosong"}},
+                {"id":"t3","name":"Meja 03","area":"INDOOR","areaLabel":"Indoor","isActive":false,"status":{"code":"INACTIVE","label":"Nonaktif"}},
+                {"id":"t4","name":"Meja 04","area":"INDOOR","areaLabel":"Indoor","isActive":true,"status":{"code":"OCCUPIED","label":"Terisi"},"currentOrderCount":1,"currentTotal":18000}]"""
+        }
+        route("POST /tables") { """{"id":"t5"}""" }
+        route("PATCH /tables/t2/toggle") { """{"id":"t2"}""" }
+        route("POST /tables/t1/regenerate-qr") { """{"dataUrl":"","url":"","token":""}""" }
+        route("POST /tables/t1/serve-requests") { "{}" }
+        route("POST /tables/t1/pay") { "[]" }
+        route("POST /tables/t1/session/close") { "{}" }
+        val vm = TablesViewModel(api, toasts, invalidations, now)
+        backgroundScope.launch { vm.tables.state.collect {} }
+        runCurrent()
+        val tables = vm.tables.value.data!!
+        assertEquals(TableCounts(occupied = 2, empty = 1, inactive = 1), tableCounts(tables))
+        assertEquals(listOf("Minta bill", "Kosong", "Nonaktif", "Terisi"), tables.map { tablePill(it).label })
+        assertEquals(listOf("2 pesanan · Rp54.000", "Siap digunakan", "Meja ditutup", "1 pesanan · Rp18.000"), tables.map { tableDetail(it) })
+        vm.setAreaFilter("OUTDOOR")
+        assertEquals(listOf("t2"), vm.visibleTables().map { it.id })
+
+        vm.openAdd(true)
+        assertFalse(vm.canAdd())
+        vm.setForm(vm.state.value.form.copy(name = "Meja 09"))
+        vm.add()
+        runCurrent()
+        assertEquals("""{"name":"Meja 09","area":"INDOOR","isActive":true}""", (sent().body as TextContent).text)
+        assertEquals(Toast("Meja ditambahkan.", ToastTone.SUCCESS), shown.last())
+        assertEquals(setOf("tables", "dashboard", "orders"), invalidated.last())
+
+        vm.toggle(tables[1]); runCurrent()
+        assertEquals(Toast("Status meja diperbarui.", ToastTone.SUCCESS), shown.last())
+        vm.regenerate(tables[0]); runCurrent()
+        assertEquals(Toast("QR baru dibuat. Kode lama tidak valid lagi.", ToastTone.SUCCESS), shown.last())
+        assertTrue("table-qr" in invalidated.flatten())
+        vm.serve(tables[0]); runCurrent()
+        assertEquals("{}", (sent().body as TextContent).text)
+        assertEquals(Toast("Permintaan meja dilayani.", ToastTone.SUCCESS), shown.last())
+        vm.pay(tables[0]); runCurrent()
+        assertEquals(Toast("Semua pesanan meja dilunasi.", ToastTone.SUCCESS), shown.last())
+        vm.closeSession(tables[0]); runCurrent()
+        assertEquals(Toast("Sesi meja ditutup.", ToastTone.SUCCESS), shown.last())
     }
 
     @Test

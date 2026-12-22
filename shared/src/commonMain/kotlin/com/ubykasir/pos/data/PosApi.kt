@@ -31,6 +31,16 @@ class PosApi(private val client: ApiClient) {
         client.get("/reports/top-products" + buildQuery("limit" to 5, "from" to from, "to" to to))
     suspend fun businesses(): BusinessesRevenue = client.get("/dashboard/businesses")
 
+    // Meja & QR (apps/web/app/app/tables).
+    private fun tablePath(id: String, action: String) = "/tables/${id.encodeURLPathPart()}/$action"
+    suspend fun createTable(body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/tables", body)
+    suspend fun tableAction(id: String, action: String, method: HttpMethod = HttpMethod.Post): JsonElement =
+        client.request(method, tablePath(id, action), serializer<JsonElement>()).data
+    suspend fun serveTableRequests(id: String): JsonElement = client.send(HttpMethod.Post, tablePath(id, "serve-requests"), JsonObject(emptyMap()))
+    suspend fun tableQr(id: String): TableQr = client.get(tablePath(id, "qr"))
+    suspend fun tableOrders(id: String): List<OrderDto> = client.get(tablePath(id, "orders"))
+    suspend fun tableQrSheet(): List<TableQrItem> = client.get("/tables/qr-sheet")
+
     // Produk & HPP (apps/web/app/app/products).
     suspend fun manageProducts(): List<ProductDto> = client.get("/products?limit=100&includeInactive=true")
     suspend fun categories(): List<CategoryRef> = client.get("/categories?limit=100")

@@ -91,12 +91,13 @@ fun T(
     maxLines: Int = Int.MAX_VALUE,
     letterSpacing: TextUnit = TextUnit.Unspecified,
     lineHeight: Float = 1.4f,
+    textDecoration: androidx.compose.ui.text.style.TextDecoration? = null,
 ) {
     val sizeSp = fs(size)
     Text(
         text, modifier = modifier, color = color, fontSize = sizeSp, fontWeight = weight, textAlign = align,
         maxLines = maxLines, overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
-        letterSpacing = letterSpacing, lineHeight = sizeSp * lineHeight,
+        letterSpacing = letterSpacing, lineHeight = sizeSp * lineHeight, textDecoration = textDecoration,
     )
 }
 
