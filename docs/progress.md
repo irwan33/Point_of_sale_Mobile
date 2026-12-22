@@ -202,3 +202,12 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Tidak diganti: "Bulan (YYYY-MM)" di Tutup Periode, karena di web juga diketik.
 - Tes: 73 lulus, 0 gagal (Format 9, ViewModel 30, Money 13, Data 9, Query 3, Domain 3, EscPos 4, PrintService 1, AppModule 1). Tes baru `pickerValuesRoundTrip` (gagal kompilasi lebih dulu). iOS: kompilasi lulus; satu perbaikan nama API (navigationItem, warna latar).
 - Belum diverifikasi: tampilan dialog di emulator (layar Finance/Pengaturan butuh login pemilik) dan di perangkat iOS (belum ada proyek Xcode). UIDatePicker inline dan UIBarButtonItem(primaryAction:) butuh iOS 14+.
+
+## Tahap 4.9: Uji di emulator dengan akun demo pemilik (commit 6f0ff95)
+- Login akun demo di server produksi (ubykasir.com), outlet Kopi Sore, peran Pemilik (PIN dari pemilik). Tidak ada data yang disimpan; semua dialog ditutup dengan Batal/Cancel.
+- Terlihat berfungsi: laporan Finance dengan data asli; kalender Android di filter Kustom (pilih 5 Des, rentang berubah jadi "5 Des 2026 s/d 22 Des 2026"); batas hari ini di Tambah beban (23 Des dst. abu-abu); jam Android 24 jam di Jam operasional; ke-8 subhalaman Finance terbuka tanpa crash dengan data asli (mis. Audit: 10 bahan tanpa batas biaya; Modal & Prive: setoran Rp 317.950).
+- Perbaikan dari uji: label sakelar (PosSwitch) tampil sebagai teks sempit di baris jam operasional HP ("Buka Senin" satu huruf per baris); di web label itu hanya aria-label, kini hanya untuk pembaca layar (4 pemakai, semuanya sudah punya teks sendiri). Kolom tanggal menampilkan "1 Des 2026", nilai tetap YYYY-MM-DD.
+- Tes: 73 lulus, 0 gagal (tanpa tes baru; perubahan tampilan saja).
+- Belum terjelaskan: pada percobaan login pertama, setelah PIN Pemilik aplikasi kembali ke langkah Akun tanpa pesan; tidak terulang pada percobaan berikutnya dan log tidak mencatat galat. Kemungkinan dari ketukan otomatis lewat adb; perlu diamati bila terjadi pada pengguna.
+- Bahasa kalender/jam Android mengikuti bahasa perangkat (emulator berbahasa Inggris).
+- Saran keamanan untuk pemilik: ganti password akun demo karena sempat ditulis di percakapan.
