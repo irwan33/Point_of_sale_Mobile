@@ -134,6 +134,8 @@ class PosApi(private val client: ApiClient) {
     suspend fun onboardingExpenses(): ExpenseListResponse = client.get("/expenses?limit=1")
     suspend fun onboardingIngredients(): List<IngredientSummary> = client.get("/ingredients?limit=100&active=true")
 
+    suspend fun serviceRequests(): List<DashboardServiceRequest> = client.get("/service-requests?status=PENDING&limit=50")
+
     suspend fun serveRequest(requestId: String) {
         client.post<JsonElement>("/service-requests/${requestId.encodeURLPathPart()}/serve")
     }

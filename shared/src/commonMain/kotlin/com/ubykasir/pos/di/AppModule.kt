@@ -42,7 +42,7 @@ fun appModule(platform: PlatformDeps) = module {
     factory { AppViewModel(get(), get()) }
     factory { (slug: String) -> PinLoginViewModel(slug, get(), get()) }
     factory { (setup: Boolean) -> AccountLoginViewModel(get(), get(), setup) }
-    factory { (staff: StaffDto) -> ShellViewModel(staff, get(), get(), get()) }
+    factory { (staff: StaffDto) -> ShellViewModel(staff, get(), get(), get(), toasts = get()) }
     factory { (staff: StaffDto) -> HomeViewModel(staff, get(), get(), get(), get()) }
     factory { (addTo: String?) -> PosViewModel(addTo, get(), get(), get(), printer = get()) }
     factory { OrdersViewModel(get(), get()) }

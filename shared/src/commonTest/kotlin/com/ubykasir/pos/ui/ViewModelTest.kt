@@ -1315,6 +1315,41 @@ class ViewModelTest {
     }
 
     @Test
+    fun serviceCallsSoundOnlyForNewCallsAndServe() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        var pending = """[{"id":"r1","tableId":"t1","tableName":"Meja 01","type":"WAITER","typeLabel":"Panggil pelayan","createdAt":"2026-12-22T10:00:00Z"}]"""
+        route("GET /service-requests") { pending }
+        route("POST /service-requests/r1/serve") { "{}" }
+        val owner = com.ubykasir.pos.data.StaffDto(id = "st1", name = "Ani", role = "OWNER")
+        val vm = com.ubykasir.pos.ui.shell.ShellViewModel(owner, api, com.ubykasir.pos.data.AccountAuth(engine, session), invalidations, now, toasts)
+        assertTrue(vm.watchesServiceCalls(mapOf("qr" to true)))
+        assertFalse(vm.watchesServiceCalls(mapOf("qr" to false)))
+        val kitchen = com.ubykasir.pos.ui.shell.ShellViewModel(owner.copy(role = "KITCHEN"), api, com.ubykasir.pos.data.AccountAuth(engine, session), invalidations, now, toasts)
+        assertFalse(kitchen.watchesServiceCalls(mapOf("qr" to true)))
+
+        backgroundScope.launch { vm.serviceCalls.state.collect {} }
+        runCurrent()
+        val first = vm.serviceCalls.value.data.orEmpty()
+        assertEquals(listOf("Meja 01"), first.map { it.tableName })
+        assertTrue(vm.takeNewCalls(first)) // panggilan baru: bunyi
+        assertFalse(vm.takeNewCalls(first)) // data sama saat dimuat ulang: tanpa bunyi
+
+        vm.serveCall("r1")
+        pending = "[]"
+        runCurrent()
+        assertTrue(requests.any { it.url.encodedPath.endsWith("/service-requests/r1/serve") })
+        assertTrue(vm.serviceCalls.value.data.orEmpty().isEmpty())
+        assertEquals("Permintaan meja dilayani.", shown.last().message)
+
+        // Panggilan berikutnya dari meja lain berbunyi lagi; dimuat ulang tiap 10 detik.
+        pending = """[{"id":"r2","tableId":"t2","tableName":"Meja 02","type":"BILL","typeLabel":"Minta bill","createdAt":"2026-12-22T10:05:00Z"}]"""
+        advanceTimeBy(10_001)
+        runCurrent()
+        assertTrue(vm.takeNewCalls(vm.serviceCalls.value.data.orEmpty()))
+    }
+
+    @Test
     fun homeVariantCountsOnboardingAndConfirm() = runTest {
         val now = setup()
         session.signIn("kopisore", "jwt-1")

@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,13 +40,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ubykasir.pos.core.format.formatDate
+import com.ubykasir.pos.core.format.formatTime
 import com.ubykasir.pos.core.format.trialDaysLeft
 import com.ubykasir.pos.core.model.Domain
 import com.ubykasir.pos.data.StaffDto
+import com.ubykasir.pos.ui.components.ButtonSize
+import com.ubykasir.pos.ui.components.ButtonVariant
 import com.ubykasir.pos.ui.components.LineIcon
 import com.ubykasir.pos.ui.components.LineIcons
 import com.ubykasir.pos.ui.components.LogoMark
+import com.ubykasir.pos.ui.components.PosButton
 import com.ubykasir.pos.ui.components.T
+import com.ubykasir.pos.ui.components.rememberAlertSound
 import com.ubykasir.pos.ui.components.liftShadow
 import com.ubykasir.pos.ui.components.softShadow
 import com.ubykasir.pos.ui.home.HomeScreen
@@ -199,6 +205,7 @@ fun ShellScreen(slug: String, staff: StaffDto, onLogout: () -> Unit, onSwitchTen
                     Box(Modifier.fillMaxWidth().height(1.dp).background(border))
                 }
             }
+            if (vm.watchesServiceCalls(entitlements?.features)) ServiceCallBanner(vm, sm)
             Box(Modifier.weight(1f).fillMaxWidth().background(Lv.canvas)) {
               androidx.compose.runtime.CompositionLocalProvider(LocalCashierMode provides cashier) {
                 when (current) {
@@ -252,5 +259,31 @@ private fun HeaderButton(text: String?, icon: androidx.compose.ui.graphics.vecto
     ) {
         LineIcon(icon, Lv.actionText.copy(alpha = if (enabled) 1f else 0.6f))
         text?.let { T(it, 13, Lv.actionText, FontWeight.SemiBold, maxLines = 1) }
+    }
+}
+
+/** Panggil pelayan / minta bill dari QR meja: bunyi sekali per panggilan baru, banner tampil di semua halaman. */
+@Composable
+private fun ServiceCallBanner(vm: ShellViewModel, sm: Boolean) {
+    val state by vm.serviceCalls.state.collectAsState()
+    val calls = state.data.orEmpty()
+    val sound = rememberAlertSound()
+    LaunchedEffect(calls) { if (vm.takeNewCalls(calls)) sound() }
+    if (calls.isEmpty()) return
+    Column(Modifier.fillMaxWidth().background(Lv.outBg)) {
+        calls.take(3).forEach { call ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = if (sm) 20.dp else 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    T("${call.tableName} · ${call.typeLabel}", 13, Lv.out, FontWeight.Bold, maxLines = 1)
+                    T("Sejak ${formatTime(call.createdAt)}", 11, Lv.muted, maxLines = 1)
+                }
+                PosButton("Selesai dilayani", { vm.serveCall(call.id) }, size = ButtonSize.SM, variant = ButtonVariant.DANGER)
+            }
+        }
+        if (calls.size > 3) T("+${calls.size - 3} permintaan lain di Meja & QR", 11, Lv.muted, modifier = Modifier.padding(start = if (sm) 20.dp else 16.dp, bottom = 6.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Lv.line))
     }
 }

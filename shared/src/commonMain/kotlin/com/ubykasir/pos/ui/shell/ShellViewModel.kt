@@ -5,12 +5,15 @@ import androidx.lifecycle.viewModelScope
 import com.ubykasir.pos.core.model.visibleTabs
 import com.ubykasir.pos.data.AccountAuth
 import com.ubykasir.pos.data.ApiConfig
+import com.ubykasir.pos.data.DashboardServiceRequest
 import com.ubykasir.pos.data.PosApi
 import com.ubykasir.pos.data.StaffDto
 import com.ubykasir.pos.data.apiErrorMessage
 import com.ubykasir.pos.ui.state.Invalidations
 import com.ubykasir.pos.ui.state.Now
 import com.ubykasir.pos.ui.state.Query
+import com.ubykasir.pos.ui.state.ToastTone
+import com.ubykasir.pos.ui.state.Toasts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -35,8 +38,9 @@ class ShellViewModel(
     private val staff: StaffDto,
     private val api: PosApi,
     private val accountAuth: AccountAuth,
-    invalidations: Invalidations,
+    private val invalidations: Invalidations,
     now: Now = Now.System,
+    private val toasts: Toasts? = null,
 ) : ViewModel() {
     val store = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("store"), invalidations = invalidations) { api.store() }
     val entitlements = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("entitlements"), invalidations = invalidations) { api.entitlements() }
@@ -45,6 +49,27 @@ class ShellViewModel(
     val linkedAccount = Query(viewModelScope, staleMs = 60_000, now = now::millis) { dashboardRole && api.hasLinkedAccount() }
 
     fun tabs(features: Map<String, Boolean>?): List<String> = visibleTabs(staff.role, staff.permissions, features)
+
+    /** Panggil pelayan / minta bill dari QR meja: semua peran kecuali Dapur, hanya bila toko punya fitur QR. */
+    fun watchesServiceCalls(features: Map<String, Boolean>?): Boolean = staff.role != "KITCHEN" && features?.get("qr") == true
+
+    val serviceCalls = Query(viewModelScope, intervalMs = 10_000, now = now::millis, keys = setOf("service-requests"), invalidations = invalidations) { api.serviceRequests() }
+    private val seenCalls = mutableSetOf<String>()
+
+    /** true bila ada panggilan yang belum pernah terlihat di perangkat ini (bunyi sekali per panggilan). */
+    fun takeNewCalls(calls: List<DashboardServiceRequest>): Boolean = calls.map { it.id }.filter(seenCalls::add).isNotEmpty()
+
+    fun serveCall(id: String) {
+        viewModelScope.launch {
+            try {
+                api.serveRequest(id)
+                toasts?.show("Permintaan meja dilayani.", ToastTone.SUCCESS)
+                invalidations.invalidate("service-requests", "dashboard", "tables")
+            } catch (error: Exception) {
+                toasts?.show(apiErrorMessage(error), ToastTone.ERROR)
+            }
+        }
+    }
 
     private val _switching = MutableStateFlow(false)
     val switching: StateFlow<Boolean> = _switching
