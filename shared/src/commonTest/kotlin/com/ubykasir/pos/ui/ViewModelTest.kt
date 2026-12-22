@@ -38,6 +38,8 @@ import com.ubykasir.pos.ui.finance.CountActions
 import com.ubykasir.pos.ui.finance.PeriodCloseViewModel
 import com.ubykasir.pos.ui.finance.CostAuditViewModel
 import com.ubykasir.pos.ui.finance.FixedAssetsViewModel
+import com.ubykasir.pos.ui.finance.EquityViewModel
+import com.ubykasir.pos.ui.finance.EquityDraft
 import com.ubykasir.pos.ui.finance.auditSummary
 import com.ubykasir.pos.ui.finance.auditInputLine
 import com.ubykasir.pos.ui.finance.auditIngredientLine
@@ -843,6 +845,46 @@ class ViewModelTest {
         vm.openVoid(vm.assets.value.data!![0]); vm.setVoidReason("salah input"); vm.saveVoid(); runCurrent()
         assertEquals("""{"reason":"salah input"}""", body("/a1/void"))
         assertEquals(Toast("Aset di-void.", ToastTone.SUCCESS), shown.last())
+    }
+
+    @Test
+    fun equityTotalsOpeningBalanceAndPriveCashGuard() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        fun body(path: String) = (requests.last { it.method != HttpMethod.Get && it.url.encodedPath.endsWith(path) }.body as TextContent).text
+        route("GET /equity") {
+            """{"items":[{"id":"q1","type":"SETORAN_TUNAI","amount":1000000},{"id":"q2","type":"PRIVE","amount":200000},
+                {"id":"q3","type":"PRIVE","amount":50000,"voidedAt":"2026-12-01T00:00:00Z"}],"openingBalanceValue":750000.6,"openingBalanceApplied":null}"""
+        }
+        route("GET /reports/financial") { """{"balance":{"assets":{"current":{"cash":10000}}}}""" }
+        route("POST /equity") { "{}" }
+        route("POST /equity/q1/void") { "{}" }
+        val vm = EquityViewModel(StaffDto(role = "OWNER", permissions = listOf("view_reports", "manage_equity")), api, toasts, invalidations, now) { kotlinx.datetime.LocalDate(2026, 12, 22) }
+        backgroundScope.launch { vm.equity.state.collect {} }
+        runCurrent()
+        assertEquals(1000000.0 to 200000.0, vm.totals())
+        assertTrue(vm.canApplyOpening())
+
+        vm.applyOpening()
+        assertEquals(EquityDraft("2026-12-22", "SETORAN_PERSEDIAAN_AWAL", "750001", "LAINNYA", "Offset saldo awal persediaan"), vm.state.value.draft)
+        assertTrue(vm.state.value.createOpen)
+        vm.create(); runCurrent()
+        assertEquals("""{"date":"2026-12-22","type":"SETORAN_PERSEDIAAN_AWAL","amount":750001.0,"paymentMethod":"LAINNYA","description":"Offset saldo awal persediaan"}""", body("/equity"))
+        assertEquals(Toast("Entri modal/prive disimpan.", ToastTone.SUCCESS), shown.last())
+
+        vm.setType("PRIVE")
+        vm.setDraft(vm.state.value.draft.copy(amount = "0"))
+        vm.create(); runCurrent()
+        assertEquals(Toast("Nominal harus lebih dari 0.", ToastTone.ERROR), shown.last())
+        vm.setDraft(vm.state.value.draft.copy(amount = "20000", paymentMethod = "CASH"))
+        vm.create(); runCurrent()
+        assertEquals("Kas tersedia Rp 10.000 lebih kecil dari prive tunai Rp 20.000. Lanjutkan? Kas akan menjadi Rp -10.000.", vm.cashGuard.prompt.value)
+        vm.cashGuard.answer(false); runCurrent()
+        assertEquals(Toast("Dibatalkan.", ToastTone.ERROR), shown.last())
+
+        vm.openVoid(vm.equity.value.data!!.items[0]); vm.setVoidReason("dobel"); vm.saveVoid(); runCurrent()
+        assertEquals("""{"reason":"dobel"}""", body("/q1/void"))
+        assertEquals(Toast("Entri di-void.", ToastTone.SUCCESS), shown.last())
     }
 
     @Test

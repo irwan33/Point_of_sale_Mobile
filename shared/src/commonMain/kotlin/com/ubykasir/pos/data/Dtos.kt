@@ -707,6 +707,23 @@ data class Expense(
 )
 
 @Serializable
+data class EquityEntry(
+    val id: String = "",
+    val date: String = "",
+    val type: String = "",
+    val typeLabel: String = "",
+    val amount: Double = 0.0,
+    val paymentMethodLabel: String = "",
+    val description: String = "",
+    val createdByName: String? = null,
+    val voidedAt: String? = null,
+    val voidReason: String? = null,
+)
+
+@Serializable
+data class EquityList(val items: List<EquityEntry> = emptyList(), val openingBalanceValue: Double = 0.0, val openingBalanceApplied: JsonElement? = null)
+
+@Serializable
 data class AssetLoanRef(val id: String = "", val lender: String = "")
 
 @Serializable
