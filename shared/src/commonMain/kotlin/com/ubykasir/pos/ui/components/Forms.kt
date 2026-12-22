@@ -18,10 +18,10 @@ fun NumberInput(value: String, onChange: (String) -> Unit, placeholder: String =
 @Composable
 fun TextInput(value: String, onChange: (String) -> Unit, placeholder: String = "") = PosInput(value, onChange, Modifier.fillMaxWidth(), placeholder = placeholder)
 
-/** `grid grid-cols-2 gap-2`. */
+/** `grid grid-cols-2 gap-2`. `alignBottom`: input tetap sebaris walau label kiri turun baris di layar sempit. */
 @Composable
-fun TwoColumns(left: @Composable () -> Unit, right: @Composable () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+fun TwoColumns(left: @Composable () -> Unit, right: @Composable () -> Unit, alignBottom: Boolean = false) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = if (alignBottom) androidx.compose.ui.Alignment.Bottom else androidx.compose.ui.Alignment.Top) {
         Column(Modifier.weight(1f)) { left() }
         Column(Modifier.weight(1f)) { right() }
     }

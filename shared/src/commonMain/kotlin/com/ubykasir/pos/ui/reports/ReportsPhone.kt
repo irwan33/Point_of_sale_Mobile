@@ -111,7 +111,7 @@ internal fun PhoneReports(vm: ReportsViewModel, nav: ShellNav, store: StoreDto?,
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
                 T("Closing Harian", 18, weight = FontWeight.Bold, maxLines = 1)
                 T(
-                    listOfNotNull(formatLongDate(state.date), store?.name?.ifEmpty { null }).joinToString(" · "), 12, Lv.muted, maxLines = 1,
+                    listOfNotNull(formatLongDate(state.date), store?.name?.ifEmpty { null }).joinToString(" · "), 12, Lv.muted, maxLines = 2,
                     modifier = Modifier.clickable(role = Role.Button, onClick = onPickDate).semantics { contentDescription = "Tanggal closing" },
                 )
             }
@@ -179,11 +179,12 @@ private fun MethodCards(data: DailyClosing) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { item ->
                     Column(Modifier.weight(1f).card(18.dp).padding(horizontal = 10.dp, vertical = 10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            T(item.label, 12, Lv.action, FontWeight.SemiBold, Modifier.weight(1f), maxLines = 1)
+                        // Persen di baris nominal agar label panjang (mis. "Komplimen") tidak terbelah.
+                        T(item.label, 12, Lv.action, FontWeight.SemiBold, maxLines = 1)
+                        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Mono(formatCompactIDR(item.amount), 14, modifier = Modifier.weight(1f))
                             T("${jsNumberString(methodSharePercent(item.amount, data.totalAmount))}%", 11, Lv.muted)
                         }
-                        Mono(formatCompactIDR(item.amount), 14, modifier = Modifier.padding(top = 6.dp))
                         T("${jsNumberString(item.items)} item", 12, Lv.muted, modifier = Modifier.padding(top = 2.dp))
                     }
                 }

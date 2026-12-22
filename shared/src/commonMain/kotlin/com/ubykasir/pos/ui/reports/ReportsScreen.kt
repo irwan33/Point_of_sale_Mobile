@@ -707,21 +707,28 @@ internal fun Kpi(label: String, value: String, modifier: Modifier) {
 
 internal data class Cell(val text: String, val badge: BadgeTone? = null)
 
-/** Table/Th/Td @pos/ui: teks 11, judul kolom 10 tebal abu-abu, garis bawah tiap baris. */
+/** Table/Th/Td @pos/ui: teks 11, judul kolom 10 tebal abu-abu, garis bawah tiap baris. Layar sempit: geser ke samping (overflow-x-auto web). */
 @Composable
 internal fun ReportTable(headers: List<Pair<String, Boolean>>, rows: List<List<Cell>>) {
-    val weights = headers.indices.map { if (it == 0) 1.6f else 1f }
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().bottomLine()) {
-            headers.forEachIndexed { index, (label, right) ->
-                T(label, 10, Lv.muted, FontWeight.SemiBold, Modifier.weight(weights[index]).padding(8.dp), align = if (right) TextAlign.End else TextAlign.Start, maxLines = 1)
-            }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val fixed = headers.indices.map { if (it == 0) 130.dp else 96.dp }
+        val scroll = maxWidth < fixed.reduce { a, b -> a + b }
+        val cellModifier: RowScope.(Int) -> Modifier = { index ->
+            (if (scroll) Modifier.width(fixed[index]) else Modifier.weight(if (index == 0) 1.2f else 1f)).padding(horizontal = 6.dp, vertical = 8.dp)
         }
-        rows.forEach { cells ->
-            Row(Modifier.fillMaxWidth().bottomLine(), verticalAlignment = Alignment.CenterVertically) {
-                cells.forEachIndexed { index, cell ->
-                    Box(Modifier.weight(weights[index]).padding(8.dp), contentAlignment = if (headers[index].second) Alignment.CenterEnd else Alignment.CenterStart) {
-                        if (cell.badge != null) Badge(cell.text, cell.badge) else T(cell.text, 11)
+        Column(if (scroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth()) {
+            Row(Modifier.bottomLine()) {
+                headers.forEachIndexed { index, (label, right) ->
+                    T(label, 10, Lv.muted, FontWeight.SemiBold, cellModifier(index), align = if (right) TextAlign.End else TextAlign.Start, maxLines = 1)
+                }
+            }
+            rows.forEach { cells ->
+                Row(Modifier.bottomLine(), verticalAlignment = Alignment.CenterVertically) {
+                    cells.forEachIndexed { index, cell ->
+                        Box(cellModifier(index), contentAlignment = if (headers[index].second) Alignment.CenterEnd else Alignment.CenterStart) {
+                            // Angka (kolom kanan) satu baris agar "Rp168.000" tidak terbelah.
+                            if (cell.badge != null) Badge(cell.text, cell.badge) else T(cell.text, 11, maxLines = if (headers[index].second) 1 else Int.MAX_VALUE)
+                        }
                     }
                 }
             }

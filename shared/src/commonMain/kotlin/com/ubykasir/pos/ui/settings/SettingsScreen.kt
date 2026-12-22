@@ -220,7 +220,7 @@ private fun HoursTab(vm: SettingsViewModel, state: SettingsState, store: StoreDt
                 val hour = state.hours[row]
                 when (column) {
                     0 -> T(DAY_LABELS[row], 11, weight = FontWeight.Bold)
-                    1 -> PosSwitch(hour.isOpen, { vm.setHour(row, hour.copy(isOpen = it)) }, label = "Buka ${DAY_LABELS[row]}")
+                    1 -> PosSwitch(hour.isOpen, { vm.setHour(row, hour.copy(isOpen = it)) }, ariaLabel = "Buka ${DAY_LABELS[row]}")
                     2 -> TimeInput(hour.openTime, { vm.setHour(row, hour.copy(openTime = it)) }, enabled = hour.isOpen, placeholder = "08:00")
                     else -> TimeInput(hour.closeTime, { vm.setHour(row, hour.copy(closeTime = it)) }, enabled = hour.isOpen, placeholder = "22:00")
                 }
@@ -275,6 +275,7 @@ private fun OrdersTab(vm: SettingsViewModel, state: SettingsState, lg: Boolean) 
                 TwoColumns(
                     { BlurNumber("Maks. pesanan menunggu per meja", s.maxPendingPerTable, "maxPendingPerTable") { s.copy(maxPendingPerTable = it) } },
                     { BlurNumber("Batas bayar online (menit)", s.reservationMinutes, "reservationMinutes") { s.copy(reservationMinutes = it) } },
+                    alignBottom = true,
                 )
             }
             Field("Pembayaran pelanggan", modifier = Modifier.padding(top = 8.dp)) { SelectField(s.qrPaymentMode, vm::setQrPaymentMode, QR_PAYMENT_MODES) }
@@ -315,7 +316,7 @@ private fun PaymentTab(vm: SettingsViewModel, state: SettingsState, lg: Boolean)
                 val method = PAYMENT_METHODS[index]
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     T(if (method == "UNPAID") "Belum dibayar (bayar nanti)" else Domain.PAYMENT_METHOD_LABELS[method].orEmpty(), 11, modifier = Modifier.weight(1f))
-                    PosSwitch(s.paymentMethods[method] == true, { vm.setPaymentMethod(method, it) }, label = "Metode ${Domain.PAYMENT_METHOD_LABELS[method]}", enabled = method != "CASH")
+                    PosSwitch(s.paymentMethods[method] == true, { vm.setPaymentMethod(method, it) }, ariaLabel = "Metode ${Domain.PAYMENT_METHOD_LABELS[method]}", enabled = method != "CASH")
                 }
             }
             T("Tunai selalu aktif. Metode lain dapat dinonaktifkan.", 10, Lv.muted, modifier = Modifier.padding(top = 8.dp))
@@ -385,7 +386,24 @@ private fun StaffTab(vm: SettingsViewModel, state: SettingsState, lg: Boolean) {
                 staffState.isLoading -> LoadingState("Memuat staf...")
                 else -> {
                     val list = staffState.data.orEmpty()
-                    DataTable(listOf("Nama" to false, "Peran" to false, "Status" to false, "" to true), listOf(1.2f, 0.9f, 0.9f, 2.2f), list.size) { row, column ->
+                    BoxWithConstraints {
+                    if (maxWidth < 480.dp) {
+                        // Layar sempit: tabel 4 kolom memotong peran/status, jadi tiap staf ditumpuk.
+                        Column { Divided(list.size) { row ->
+                            val member = list[row]
+                            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    T(member.name, 11, weight = FontWeight.Bold)
+                                    T(member.roleLabel, 11, Lv.muted, modifier = Modifier.weight(1f))
+                                    Badge(if (member.isActive) "Aktif" else "Nonaktif", if (member.isActive) BadgeTone.OK else BadgeTone.MUTED)
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    PosButton("Ubah PIN", { vm.openPin(member) }, size = ButtonSize.SM)
+                                    PosButton(if (member.isActive) "Nonaktifkan" else "Aktifkan", { vm.toggleStaff(member) }, size = ButtonSize.SM, enabled = !state.pending)
+                                }
+                            }
+                        } }
+                    } else DataTable(listOf("Nama" to false, "Peran" to false, "Status" to false, "" to true), listOf(1.2f, 0.9f, 0.9f, 2.2f), list.size) { row, column ->
                         val member = list[row]
                         when (column) {
                             0 -> T(member.name, 11, weight = FontWeight.Bold)
@@ -398,6 +416,7 @@ private fun StaffTab(vm: SettingsViewModel, state: SettingsState, lg: Boolean) {
                         }
                     }
                 }
+                    }
             }
         }
     }, {

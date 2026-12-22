@@ -206,7 +206,7 @@ private fun OrderRow(order: OrderSummaryDto, active: Boolean, onClick: () -> Uni
             )
             T(
                 "Pukul ${timeOf(order.createdAt)} · ${order.lineCount} menu · ${paymentText(order.type, order.paymentStatus, order.status, order.paymentStatusLabel, order.paymentMethod, order.paymentMethodLabel)}",
-                12, Lv.muted, maxLines = 1, modifier = Modifier.padding(top = 2.dp),
+                12, Lv.muted, maxLines = 2, modifier = Modifier.padding(top = 2.dp),
             )
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {

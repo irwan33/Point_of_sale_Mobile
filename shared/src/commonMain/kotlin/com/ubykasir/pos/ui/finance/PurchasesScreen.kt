@@ -1,11 +1,13 @@
 package com.ubykasir.pos.ui.finance
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -151,7 +153,8 @@ private fun CreatePurchaseModal(vm: PurchasesViewModel, state: PurchasesState, b
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
                 Field("Supplier", modifier = Modifier.weight(1f)) { SelectField(state.supplierId, { vm.setHeader(supplierId = it) }, listOf("" to "Pilih supplier") + suppliers) }
-                PosButton("+", { vm.openSupplier(true) }, variant = ButtonVariant.GHOST, size = ButtonSize.SM)
+                // Setinggi SelectField (38dp) agar "+" sejajar tengah dengan dropdown.
+                Box(Modifier.height(38.dp), contentAlignment = Alignment.Center) { PosButton("+", { vm.openSupplier(true) }, variant = ButtonVariant.GHOST, size = ButtonSize.SM) }
             }
             TwoColumns(
                 { Field("Tanggal pembelian") { DateInput(state.date, { vm.setHeader(date = it) }, max = todayLocal()) } },

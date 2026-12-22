@@ -483,17 +483,18 @@ fun UnderlineTabs(items: List<TabItem>, value: String, onChange: (String) -> Uni
 
 private fun Modifier.matchParentWidth() = this.then(Modifier.fillMaxWidth())
 
-/** Switch packages/ui: 30x17, ungu saat aktif. `label` = aria-label web: hanya untuk pembaca layar, tidak ditampilkan. */
+/** Switch packages/ui: 30x17, ungu saat aktif. `label` tampil di kanan; `ariaLabel` (aria-label web) hanya untuk pembaca layar. */
 @Composable
-fun PosSwitch(checked: Boolean, onChange: (Boolean) -> Unit, label: String? = null, enabled: Boolean = true) {
+fun PosSwitch(checked: Boolean, onChange: (Boolean) -> Unit, label: String? = null, enabled: Boolean = true, ariaLabel: String? = null) {
     Row(
-        Modifier.clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }.semantics { label?.let { contentDescription = it } },
+        Modifier.clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) }.semantics { (ariaLabel ?: label)?.let { contentDescription = it } },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(30.dp, 17.dp).clip(CircleShape).background(if (checked) Lv.action else Color(0xFFDCD6F2)).padding(2.dp), contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart) {
+        Box(Modifier.size(30.dp, 17.dp).clip(CircleShape).background((if (checked) Lv.action else Color(0xFFDCD6F2)).copy(alpha = if (enabled) 1f else 0.4f)).padding(2.dp), contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart) {
             Box(Modifier.size(13.dp).clip(CircleShape).background(Color.White))
         }
+        label?.let { T(it, 11) }
     }
 }
 
@@ -517,7 +518,7 @@ fun SelectField(value: String, onChange: (String) -> Unit, options: List<Pair<St
             verticalAlignment = Alignment.CenterVertically,
         ) {
             T(options.firstOrNull { it.first == value }?.second ?: value, 11, modifier = Modifier.weight(1f), maxLines = 1)
-            T("▾", 11, Lv.muted)
+            T("▾", 11, Lv.muted, modifier = Modifier.padding(start = 6.dp))
         }
         androidx.compose.material3.DropdownMenu(open, { open = false }, containerColor = Lv.surface) {
             options.forEach { (optionValue, optionLabel) ->
@@ -545,7 +546,7 @@ fun PageHeader(title: String, description: String? = null, modifier: Modifier = 
             T(title, 26, weight = FontWeight.Bold, letterSpacing = androidx.compose.ui.unit.TextUnit(-0.025f, androidx.compose.ui.unit.TextUnitType.Em))
             description?.let { T(it, 13, Lv.muted, modifier = Modifier.padding(top = 2.dp)) }
         }
-        actions?.let { Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = it) }
+        actions?.let { androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically, content = it) }
     }
 }
 

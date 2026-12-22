@@ -114,7 +114,7 @@ private fun Actions(vm: ProductsViewModel, product: ProductDto, hpp: Boolean, ma
 
 @Composable
 private fun ChannelSwitch(vm: ProductsViewModel, product: ProductDto, channel: String) =
-    PosSwitch(product.publishedChannels[channel] == true, { vm.toggleChannel(product, channel, it) }, label = "Publikasi ${product.name} di $channel")
+    PosSwitch(product.publishedChannels[channel] == true, { vm.toggleChannel(product, channel, it) }, ariaLabel = "Publikasi ${product.name} di $channel")
 
 @Composable
 private fun ProductTable(vm: ProductsViewModel, products: List<ProductDto>, hpp: Boolean, manual: Boolean) {
@@ -247,14 +247,14 @@ private fun ProductModals(vm: ProductsViewModel) {
                         T("Produk tidak dilacak stok", 11)
                         T("Selalu tersedia, tanpa pemakaian bahan", 10, Lv.muted)
                     }
-                    PosSwitch(!state.recipeTracked, { vm.setRecipeTracked(!it) }, label = "Produk tidak dilacak stok")
+                    PosSwitch(!state.recipeTracked, { vm.setRecipeTracked(!it) }, ariaLabel = "Produk tidak dilacak stok")
                 }
                 if (state.recipeTracked) {
                     val options = listOf("" to "Pilih bahan") + ingredients.map { it.id to "${it.name} (${it.baseUnit})" }
                     state.recipeRows.forEachIndexed { index, row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             SelectField(row.ingredientId, { vm.updateRecipeRow(index, row.copy(ingredientId = it)) }, options, Modifier.weight(1f))
-                            Column(Modifier.width(100.dp)) { NumberInput(row.quantity, { vm.updateRecipeRow(index, row.copy(quantity = it)) }, "Qty") }
+                            Column(Modifier.width(72.dp)) { NumberInput(row.quantity, { vm.updateRecipeRow(index, row.copy(quantity = it)) }, "Qty") }
                             PosButton("×", { vm.removeRecipeRow(index) }, variant = ButtonVariant.DANGER, size = ButtonSize.ICON, modifier = Modifier.width(32.dp))
                         }
                     }

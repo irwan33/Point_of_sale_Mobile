@@ -178,7 +178,7 @@ private fun HomeContent(
             T("${greeting(hour)}, ${staff.name.ifEmpty { "Pemilik" }}", 26, weight = FontWeight.Bold, letterSpacing = (-0.025).em)
             T("${data.kpis.activeOrders} pesanan aktif · ${data.kpis.paidCount} transaksi lunas hari ini", 13, Lv.muted, modifier = Modifier.padding(top = 2.dp))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             HeaderLink("Lihat Pesanan", "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6", count = data.kpis.activeOrders) { nav.openTab("orders") }
             HeaderLink("Mulai Transaksi", "M4 10h16v10H4zM7 10V5h10v5M8 14h2M14 14h2M8 17h8", dark = true) { nav.openTab("pos") }
         }

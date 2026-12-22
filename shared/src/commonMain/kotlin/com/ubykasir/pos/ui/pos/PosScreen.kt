@@ -262,8 +262,9 @@ private fun ColumnScope.PhoneLayout(vm: PosViewModel, staff: StaffDto) {
                             if (meta.isNotEmpty()) {
                                 T(meta, 12, when { product.stockStatus == "LOW" -> Lv.low; out -> Lv.out; else -> Lv.muted }, maxLines = 2, lineHeight = 1.375f, modifier = Modifier.padding(top = 2.dp))
                             }
+                            // Harga di bawah teks agar nama dan stok tidak terpotong di layar sempit.
+                            Mono(formatIDR(product.price), 14, Lv.action, FontWeight.SemiBold, Modifier.padding(top = 4.dp))
                         }
-                        Mono(formatIDR(product.price), 14, Lv.action, FontWeight.SemiBold)
                         AddButton(product, vm)
                     }
                 }

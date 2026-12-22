@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -283,8 +284,8 @@ fun OrderDetailModal(vm: OrderDetailViewModel, orderNo: String, onClose: () -> U
                 }
                 Column {
                     T("Riwayat", 11, weight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
-                    Row {
-                        Box(Modifier.width(2.dp).height((order.statusHistory.size * 22).dp).background(Lv.line))
+                    Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                        Box(Modifier.width(2.dp).fillMaxHeight().padding(bottom = 8.dp).background(Lv.line))
                         Column(Modifier.padding(start = 12.dp)) {
                             order.statusHistory.forEach { history ->
                                 Row(Modifier.padding(bottom = 8.dp)) {
