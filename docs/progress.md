@@ -194,3 +194,11 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Tes: 72 lulus, 0 gagal (ViewModel 30, Format 8, Money 13, Data 9, Query 3, Domain 3, EscPos 4, PrintService 1, AppModule 1). Tes baru per subhalaman: `expensesCreateConfirmsNegativeCashAndVoids`, `cashCountsActionsFollowRolesAndSendWebBodies`, `periodCloseSendsOptionalSkipsAndReopenNeedsPin`, `costAuditSelectsFirstIngredientAndFormatsLikeWeb`, `fixedAssetsValidateFundingAndSendWebBodies`, `equityTotalsOpeningBalanceAndPriveCashGuard`, `loansCreatePayScheduleAndVoidMatchWeb`, `purchasesValidateConfirmDeviationAndSendWebBodies` (masing-masing gagal kompilasi lebih dulu); `financeSubpageLinksOpenNativeFinanceTab` ditulis setelah kode.
 - Dua ekspektasi tes saya yang salah dikoreksi agar sesuai web, bukan dilonggarkan: Tutup Periode web mempertahankan bulan setelah simpan; Math.round(-512.5) = -512 di JS.
 - Menunggu pemilik: uji tampilan di emulator butuh login email pemilik; pemilih tanggal/berkas native.
+
+## Tahap 4.8: Pemilih tanggal dan jam bawaan sistem (commit 45832ac)
+- Keputusan pemilik: kolom tanggal/jam memakai pemilih bawaan Android/iOS, bukan diketik.
+- `DateInput`/`TimeInput` (commonMain) dengan `expect fun rememberNativePicker()`: Android memakai android.app.DatePickerDialog dan TimePickerDialog (24 jam); iOS memakai UIDatePicker (kalender inline untuk tanggal, roda untuk jam, locale id_ID) di lembar dengan tombol Batal/Pilih. Tanpa paket baru.
+- Diganti: 19 kolom tanggal (Finance: laporan, Beban, Kas Fisik, Aset Tetap, Modal & Prive, Utang, Pembelian; Pengaturan: hari libur) dan 2 kolom jam (jam buka/tutup di Pengaturan). Batas tanggal maksimal hari ini hanya di kolom yang di web memakai max={today}.
+- Tidak diganti: "Bulan (YYYY-MM)" di Tutup Periode, karena di web juga diketik.
+- Tes: 73 lulus, 0 gagal (Format 9, ViewModel 30, Money 13, Data 9, Query 3, Domain 3, EscPos 4, PrintService 1, AppModule 1). Tes baru `pickerValuesRoundTrip` (gagal kompilasi lebih dulu). iOS: kompilasi lulus; satu perbaikan nama API (navigationItem, warna latar).
+- Belum diverifikasi: tampilan dialog di emulator (layar Finance/Pengaturan butuh login pemilik) dan di perangkat iOS (belum ada proyek Xcode). UIDatePicker inline dan UIBarButtonItem(primaryAction:) butuh iOS 14+.
