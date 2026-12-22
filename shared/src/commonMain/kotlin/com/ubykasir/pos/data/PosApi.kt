@@ -136,6 +136,14 @@ class PosApi(private val client: ApiClient) {
 
     suspend fun serviceRequests(): List<DashboardServiceRequest> = client.get("/service-requests?status=PENDING&limit=50")
 
+    suspend fun registerPushToken(token: String, platform: String) {
+        client.send<JsonElement, PushTokenBody>(HttpMethod.Post, "/devices/push-token", PushTokenBody(token, platform))
+    }
+
+    suspend fun removePushToken(token: String) {
+        client.send<JsonElement, PushTokenBody>(HttpMethod.Post, "/devices/push-token/remove", PushTokenBody(token))
+    }
+
     suspend fun serveRequest(requestId: String) {
         client.post<JsonElement>("/service-requests/${requestId.encodeURLPathPart()}/serve")
     }

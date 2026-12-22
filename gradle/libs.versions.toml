@@ -12,6 +12,7 @@ kotlinx-datetime = "0.8.0"         # 2026-05-07 (0.9.0 baru 3 hari)
 lifecycle = "2.11.0"               # 2026-07-13 (JetBrains KMP; Compose MP 1.13 butuh >= 2.9.6)
 koin = "4.2.2"                     # 2026-06-15
 coil = "3.6.3"                     # 2026-09-18 (3.7.0 terlalu baru)
+firebase-messaging = "26.0.2"      # 2026-11-11 (26.0.3 baru 13 hari)
 android-compileSdk = "37"         # Compose MP 1.13 butuh API 37.1+
 android-compileSdkMinor = "2"
 android-minSdk = "26"
@@ -41,6 +42,7 @@ compose-components-resources = { module = "org.jetbrains.compose.components:comp
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network-ktor3 = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
 androidx-datastore-preferences-core = { module = "androidx.datastore:datastore-preferences-core", version.ref = "datastore" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebase-messaging" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

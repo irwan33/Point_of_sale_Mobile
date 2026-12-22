@@ -9,6 +9,7 @@ import com.ubykasir.pos.data.DashboardServiceRequest
 import com.ubykasir.pos.data.PosApi
 import com.ubykasir.pos.data.StaffDto
 import com.ubykasir.pos.data.apiErrorMessage
+import com.ubykasir.pos.data.devicePushToken
 import com.ubykasir.pos.ui.state.Invalidations
 import com.ubykasir.pos.ui.state.Now
 import com.ubykasir.pos.ui.state.Query
@@ -17,6 +18,7 @@ import com.ubykasir.pos.ui.state.Toasts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Path web per tab (staff-shell.tsx TAB_PATHS), untuk tab yang belum diport (keputusan pemilik no. 13). */
 val TAB_PATHS = mapOf(
@@ -41,6 +43,7 @@ class ShellViewModel(
     private val invalidations: Invalidations,
     now: Now = Now.System,
     private val toasts: Toasts? = null,
+    private val pushToken: suspend () -> Pair<String, String>? = ::devicePushToken,
 ) : ViewModel() {
     val store = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("store"), invalidations = invalidations) { api.store() }
     val entitlements = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("entitlements"), invalidations = invalidations) { api.entitlements() }
@@ -58,6 +61,24 @@ class ShellViewModel(
 
     /** true bila ada panggilan yang belum pernah terlihat di perangkat ini (bunyi sekali per panggilan). */
     fun takeNewCalls(calls: List<DashboardServiceRequest>): Boolean = calls.map { it.id }.filter(seenCalls::add).isNotEmpty()
+
+    /** Push hanya untuk peran yang dipantau; peran lain melepas token agar perangkat bersama tidak ikut berbunyi. */
+    fun syncPush(watch: Boolean) {
+        viewModelScope.launch {
+            runCatching {
+                val (token, platform) = pushToken() ?: return@launch
+                if (watch) api.registerPushToken(token, platform) else api.removePushToken(token)
+            }
+        }
+    }
+
+    /** Lepas token push dulu (selagi sesi masih berlaku), lalu keluar walau gagal. */
+    fun logout(onLogout: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { withTimeoutOrNull(3_000) { pushToken()?.let { api.removePushToken(it.first) } } }
+            onLogout()
+        }
+    }
 
     fun serveCall(id: String) {
         viewModelScope.launch {

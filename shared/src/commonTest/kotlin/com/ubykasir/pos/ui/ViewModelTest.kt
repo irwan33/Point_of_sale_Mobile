@@ -1350,6 +1350,39 @@ class ViewModelTest {
     }
 
     @Test
+    fun pushTokenRegisteredForWatchersAndRemovedForKitchenAndLogout() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("POST /devices/push-token") { "{}" }
+        route("POST /devices/push-token/remove") { "{}" }
+        val owner = com.ubykasir.pos.data.StaffDto(id = "st1", name = "Ani", role = "OWNER")
+        val auth = com.ubykasir.pos.data.AccountAuth(engine, session)
+        val vm = com.ubykasir.pos.ui.shell.ShellViewModel(owner, api, auth, invalidations, now, toasts, pushToken = { "fcm-1" to "ANDROID" })
+        fun bodies(path: String) = requests.filter { it.url.encodedPath.endsWith(path) }.map { (it.body as io.ktor.http.content.TextContent).text }
+
+        vm.syncPush(watch = true)
+        runCurrent()
+        assertEquals(listOf("""{"token":"fcm-1","platform":"ANDROID"}"""), bodies("/devices/push-token"))
+
+        // Perangkat yang sama dipakai Dapur: token dilepas agar Dapur tidak menerima panggilan.
+        vm.syncPush(watch = false)
+        runCurrent()
+        assertEquals(listOf("""{"token":"fcm-1"}"""), bodies("/devices/push-token/remove"))
+
+        var loggedOut = false
+        vm.logout { loggedOut = true }
+        runCurrent()
+        assertEquals(2, bodies("/devices/push-token/remove").size)
+        assertTrue(loggedOut)
+
+        // Tanpa token (iOS / Firebase tidak tersedia): tidak ada permintaan.
+        val none = com.ubykasir.pos.ui.shell.ShellViewModel(owner, api, auth, invalidations, now, toasts, pushToken = { null })
+        none.syncPush(watch = true)
+        runCurrent()
+        assertEquals(1, bodies("/devices/push-token").size)
+    }
+
+    @Test
     fun homeVariantCountsOnboardingAndConfirm() = runTest {
         val now = setup()
         session.signIn("kopisore", "jwt-1")

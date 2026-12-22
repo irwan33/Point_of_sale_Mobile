@@ -896,3 +896,5 @@ data class OutletBody(val open: Boolean)
 
 @Serializable
 data class CashCountBody(val date: String, val source: String, val countedAmount: Double, val note: String)
+
+@Serializable data class PushTokenBody(val token: String, val platform: String? = null)

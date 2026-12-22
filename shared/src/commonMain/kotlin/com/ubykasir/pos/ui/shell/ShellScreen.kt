@@ -136,7 +136,7 @@ fun ShellScreen(slug: String, staff: StaffDto, onLogout: () -> Unit, onSwitchTen
                         switchButton()
                         Box(
                             Modifier.size(36.dp).softShadow(CircleShape).clip(CircleShape).background(Lv.surface).border(1.dp, Lv.line, CircleShape)
-                                .clickable(role = Role.Button, onClick = onLogout).semantics { contentDescription = "Keluar" },
+                                .clickable(role = Role.Button, onClick = { vm.logout(onLogout) }).semantics { contentDescription = "Keluar" },
                             contentAlignment = Alignment.Center,
                         ) { LineIcon(LineIcons.logout, Lv.actionText, 18.dp) }
                     }
@@ -171,7 +171,7 @@ fun ShellScreen(slug: String, staff: StaffDto, onLogout: () -> Unit, onSwitchTen
                             T(entitlements.plan.name + trial, 11, Lv.actionText, FontWeight.SemiBold, Modifier.clip(CircleShape).background(Lv.planBg).padding(horizontal = 12.dp, vertical = 4.dp))
                         }
                         switchButton()
-                        HeaderButton(if (sm) "Keluar" else null, LineIcons.logout, "Keluar", true, onLogout)
+                        HeaderButton(if (sm) "Keluar" else null, LineIcons.logout, "Keluar", true) { vm.logout(onLogout) }
                     }
                 }
                 Box(Modifier.fillMaxWidth().padding(start = if (sm) 20.dp else 12.dp, end = if (sm) 20.dp else 12.dp, bottom = 12.dp)) {
@@ -205,7 +205,10 @@ fun ShellScreen(slug: String, staff: StaffDto, onLogout: () -> Unit, onSwitchTen
                     Box(Modifier.fillMaxWidth().height(1.dp).background(border))
                 }
             }
-            if (vm.watchesServiceCalls(entitlements?.features)) ServiceCallBanner(vm, sm)
+            val watch = vm.watchesServiceCalls(entitlements?.features)
+            // Tunggu entitlements termuat: sebelum itu fitur QR belum diketahui.
+            if (entitlements != null) LaunchedEffect(watch) { vm.syncPush(watch) }
+            if (watch) ServiceCallBanner(vm, sm)
             Box(Modifier.weight(1f).fillMaxWidth().background(Lv.canvas)) {
               androidx.compose.runtime.CompositionLocalProvider(LocalCashierMode provides cashier) {
                 when (current) {
