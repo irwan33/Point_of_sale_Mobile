@@ -223,3 +223,15 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Temuan terbuka: Produk & HPP kadang tampil "Belum ada produk" (kosong, bukan galat) walau server mengirim 13 produk dan parsing JSON yang sama lulus; Muat ulang tidak memulihkan, mulai ulang aplikasi memulihkan. Muncul dua kali bersamaan dengan server lambat; belum bisa direproduksi dengan sengaja.
 - Temuan terbuka: saat server lambat (curl 5,3 detik) Inventory sempat menampilkan "Tidak dapat terhubung ke server"; Coba lagi berhasil. Klien Ktor/OkHttp memakai batas waktu bawaan (10 detik) tanpa HttpTimeout; tidak diubah.
 - Menunggu keputusan pemilik: dialog add-on Kasir menampilkan nama add-on dua kali (teks baris dan label sakelar), sama seperti web (apps/web/app/app/pos/page.tsx `label={modifier.name}`); dibiarkan demi kesamaan dengan web.
+
+## Tahap 4.11: Cetak otomatis dan printer dapur (commit 4e0e19a)
+- Permintaan pemilik: saat Konfirmasi Order di Kasir, cetak otomatis dan bisa ke beberapa printer (mis. dapur makanan, dapur minuman).
+- Keputusan pemilik: struk ke printer kasir plus tiket ke printer dapur; pembagian menurut kategori produk; pengaturan disimpan di perangkat; hanya dari Kasir (bukan konfirmasi QR/website di Pesanan).
+- Pengaturan > Struk: panel "Printer struk (kasir)" (printer yang sudah ada) dan "Printer dapur" (nama, printer Bluetooth, kategori; tambah dan hapus). Disimpan di DataStore `printer.kitchens` sebagai JSON.
+- Tiket dapur 32 kolom: nama printer, No, Waktu, Layanan, lalu item ("2x Latte" tebal), add-on, catatan item, dan catatan pesanan; tanpa harga. Item yang kategorinya tidak dipilih printer mana pun hanya tampil di struk.
+- Pencetakan berurutan per printer; satu printer gagal tidak menghentikan yang lain (toast per printer). Gagal menyiapkan cetakan tidak memengaruhi order yang sudah dibuat. Tanpa printer yang diatur, tidak ada yang dicetak.
+- Tes: 77 lulus, 0 gagal (AppModule 1, Data 9, Domain 3, EscPos 4, Format 9, KitchenPrint 3, Money 13, PrintService 1, Query 3, ViewModel 31). Tes baru: `KitchenPrintTest` (3) dan `posConfirmPrintsReceiptAndKitchenTicketsByCategory`, yang menemukan bahwa galat cetak sempat tampil sebagai galat order; sudah diperbaiki.
+- Bukti: di emulator HP panel Printer dapur tampil, kartu berisi nama, "Pilih" printer, dan chip kategori Coffee/Non-coffee/Drinks/Desserts; pemilih printer terbuka. Entri uji sudah dihapus.
+- Belum diuji: printer fisik (emulator tanpa Bluetooth), termasuk beberapa printer sekaligus. iOS: kompilasi lulus.
+- Temuan lain: tombol Komplimen di Kasir tidak muncul karena dimatikan di Pengaturan > Pembayaran dan pajak untuk Kopi Sore; perilakunya sama dengan web, jadi tidak diubah.
+- Temuan lain: menu tidak muncul saat QR meja dipindai karena URL QR tanpa subdomain toko; diperbaiki di server (repo web, commit 8061fdb, belum di-deploy).
