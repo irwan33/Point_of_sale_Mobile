@@ -707,6 +707,33 @@ data class Expense(
 )
 
 @Serializable
+data class AssetLoanRef(val id: String = "", val lender: String = "")
+
+@Serializable
+data class FixedAsset(
+    val id: String = "",
+    val name: String = "",
+    val acquisitionDate: String = "",
+    val cost: Double = 0.0,
+    val usefulLifeMonths: Int = 0,
+    val salvageValue: Double = 0.0,
+    val fundingSourceLabel: String = "",
+    val loan: AssetLoanRef? = null,
+    val monthlyDepreciation: Double = 0.0,
+    val accumulatedDepreciation: Double = 0.0,
+    val netBookValue: Double = 0.0,
+    val voidedAt: String? = null,
+)
+
+@Serializable
+data class Loan(
+    val id: String = "",
+    val lender: String = "",
+    val principal: Double = 0.0,
+    val outstandingPrincipal: Double = 0.0,
+)
+
+@Serializable
 data class PeriodClose(
     val id: String = "",
     val yearMonth: String = "",

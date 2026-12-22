@@ -37,6 +37,7 @@ import com.ubykasir.pos.ui.finance.CashCountsViewModel
 import com.ubykasir.pos.ui.finance.CountActions
 import com.ubykasir.pos.ui.finance.PeriodCloseViewModel
 import com.ubykasir.pos.ui.finance.CostAuditViewModel
+import com.ubykasir.pos.ui.finance.FixedAssetsViewModel
 import com.ubykasir.pos.ui.finance.auditSummary
 import com.ubykasir.pos.ui.finance.auditInputLine
 import com.ubykasir.pos.ui.finance.auditIngredientLine
@@ -803,6 +804,45 @@ class ViewModelTest {
         vm.select("i2")
         assertEquals("Biaya sekarang Rp 0/g · stok 0 g · batas Rp 100 s/d -", auditIngredientLine(vm.selected()!!))
         assertEquals("Dry-run.", vm.backfill.value.data!!.summary.note)
+    }
+
+    @Test
+    fun fixedAssetsValidateFundingAndSendWebBodies() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        fun body(path: String) = (requests.last { it.method != HttpMethod.Get && it.url.encodedPath.endsWith(path) }.body as TextContent).text
+        route("GET /fixed-assets") { """[{"id":"a1","name":"Mesin kopi","cost":12000000}]""" }
+        route("GET /loans") { """[{"id":"l1","lender":"Bank A","outstandingPrincipal":5000000}]""" }
+        route("GET /reports/financial") { """{"balance":{"assets":{"current":{"cash":99999999}}}}""" }
+        route("POST /fixed-assets") { "{}" }
+        route("POST /fixed-assets/a1/void") { "{}" }
+        val owner = StaffDto(role = "OWNER", permissions = listOf("view_reports", "manage_fixed_assets"))
+        val vm = FixedAssetsViewModel(owner, api, toasts, invalidations, now) { kotlinx.datetime.LocalDate(2026, 12, 22) }
+        backgroundScope.launch { vm.assets.state.collect {} }
+        backgroundScope.launch { vm.loans.state.collect {} }
+        runCurrent()
+        assertTrue(vm.canWrite)
+        assertFalse(FixedAssetsViewModel(StaffDto(role = "MANAGER", permissions = listOf("view_reports", "manage_fixed_assets")), api, toasts, invalidations, now).canWrite)
+        assertEquals("ACTIVE", requests.last { it.url.encodedPath.endsWith("/loans") }.url.parameters["status"])
+
+        vm.setDraft(vm.state.value.draft.copy(name = "Grinder", cost = "0"))
+        vm.create(); runCurrent()
+        assertEquals(Toast("Harga perolehan, umur, dan nilai residu tidak valid.", ToastTone.ERROR), shown.last())
+        vm.setDraft(vm.state.value.draft.copy(cost = "3000000", fundingSource = "UTANG"))
+        vm.create(); runCurrent()
+        assertEquals(Toast("Pilih pinjaman untuk sumber dana utang.", ToastTone.ERROR), shown.last())
+        vm.setDraft(vm.state.value.draft.copy(loanId = "l1"))
+        vm.create(); runCurrent()
+        assertEquals("""{"name":"Grinder","acquisitionDate":"2026-12-22","cost":3000000.0,"usefulLifeMonths":12.0,"salvageValue":0.0,"fundingSource":"UTANG","loanId":"l1"}""", body("/fixed-assets"))
+        assertEquals(Toast("Aset tetap dicatat.", ToastTone.SUCCESS), shown.last())
+        // Ganti sumber dana selain utang mengosongkan pinjaman (seperti web).
+        vm.setDraft(vm.state.value.draft.copy(loanId = "l1"))
+        vm.setFunding("KAS")
+        assertEquals("", vm.state.value.draft.loanId)
+
+        vm.openVoid(vm.assets.value.data!![0]); vm.setVoidReason("salah input"); vm.saveVoid(); runCurrent()
+        assertEquals("""{"reason":"salah input"}""", body("/a1/void"))
+        assertEquals(Toast("Aset di-void.", ToastTone.SUCCESS), shown.last())
     }
 
     @Test
