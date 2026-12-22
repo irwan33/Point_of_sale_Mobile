@@ -78,7 +78,18 @@ data class StoreDto(
     val operatingStatus: OperatingStatus = OperatingStatus(),
     val settings: StoreSettings = StoreSettings(),
     val receipt: ReceiptSettings = ReceiptSettings(),
+    val hours: List<StoreHour> = emptyList(),
+    val holidays: List<Holiday> = emptyList(),
 )
+
+@Serializable
+data class StoreHour(val dayOfWeek: Int = 0, val isOpen: Boolean = true, val openTime: String = "08:00", val closeTime: String = "22:00")
+
+@Serializable
+data class Holiday(val id: String = "", val date: String = "", val note: String = "")
+
+@Serializable
+data class AuditLog(val id: String = "", val actorName: String = "", val action: String = "", val createdAt: String = "")
 
 @Serializable
 data class PublicStore(

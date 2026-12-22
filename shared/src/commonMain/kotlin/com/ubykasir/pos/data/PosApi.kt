@@ -3,6 +3,7 @@ package com.ubykasir.pos.data
 import io.ktor.http.HttpMethod
 import io.ktor.http.encodeURLPathPart
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.serializer
@@ -30,6 +31,18 @@ class PosApi(private val client: ApiClient) {
     suspend fun topProducts(from: String, to: String): List<TopProductRow> =
         client.get("/reports/top-products" + buildQuery("limit" to 5, "from" to from, "to" to to))
     suspend fun businesses(): BusinessesRevenue = client.get("/dashboard/businesses")
+
+    // Pengaturan (apps/web/app/app/settings).
+    suspend fun updateStore(body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/store", body)
+    suspend fun saveHours(body: JsonArray): JsonElement = client.send(HttpMethod.Put, "/store/hours", body)
+    suspend fun addHoliday(body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/store/holidays", body)
+    suspend fun deleteHoliday(id: String): JsonElement = client.request(HttpMethod.Delete, "/store/holidays/${id.encodeURLPathPart()}", serializer<JsonElement>()).data
+    suspend fun updateReceipt(body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/store/receipt", body)
+    suspend fun staffList(): List<StaffDto> = client.get("/staff?limit=100")
+    suspend fun createStaff(body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/staff", body)
+    suspend fun setStaffStatus(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/staff/${id.encodeURLPathPart()}/status", body)
+    suspend fun setStaffPin(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/staff/${id.encodeURLPathPart()}/pin", body)
+    suspend fun auditLogs(): List<AuditLog> = client.get("/audit-logs?limit=50")
 
     // Tagihan (apps/web/app/app/billing).
     suspend fun billingOverview(): BillingOverview = client.get("/billing/overview")

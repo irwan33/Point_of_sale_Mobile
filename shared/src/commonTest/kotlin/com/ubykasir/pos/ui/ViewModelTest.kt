@@ -29,6 +29,9 @@ import com.ubykasir.pos.ui.tables.tableCounts
 import com.ubykasir.pos.ui.tables.tableDetail
 import com.ubykasir.pos.ui.tables.tablePill
 import com.ubykasir.pos.ui.website.WebsiteViewModel
+import com.ubykasir.pos.ui.settings.SettingsViewModel
+import com.ubykasir.pos.ui.settings.StaffForm
+import com.ubykasir.pos.data.StaffDto
 import com.ubykasir.pos.ui.billing.BillingViewModel
 import com.ubykasir.pos.ui.billing.invoiceTone
 import com.ubykasir.pos.ui.billing.planTargets
@@ -504,6 +507,89 @@ class ViewModelTest {
         assertEquals("""{"plan":"BASIC"}""", (sent().body as TextContent).text)
         assertEquals(Toast("Paket diganti ke Basic. Berlaku sekarang.", ToastTone.SUCCESS), shown.last())
         assertEquals(setOf("*"), invalidated.last())
+    }
+
+    @Test
+    fun settingsDraftsSendWebBodies() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        fun sent(path: String? = null) = requests.last { it.method != HttpMethod.Get && (path == null || it.url.encodedPath.endsWith(path)) }
+        fun body(path: String? = null) = (sent(path).body as TextContent).text
+        route("GET /store") {
+            """{"id":"st","name":"Kopi Sore","slug":"kopisore","address":"Jl. A","city":"Bandung","timezone":"WIB",
+                "settings":{"taxName":"Pajak","taxRate":10,"serviceRate":0,"rounding":0,"paymentMethods":{"CASH":true,"QRIS":true}},
+                "receipt":{"header":"","footer":"","paperWidth":"58"},"hours":[],"holidays":[{"id":"h1","date":"2026-12-25","note":""}]}"""
+        }
+        route("GET /staff") { """[{"id":"s2","name":"Rina","role":"CASHIER","roleLabel":"Kasir","isActive":true}]""" }
+        listOf("PATCH /store", "PUT /store/hours", "PATCH /store/settings", "PATCH /store/receipt", "POST /staff", "POST /staff/s2/pin", "PATCH /staff/s2/status", "POST /store/holidays", "DELETE /store/holidays/h1")
+            .forEach { route(it) { "{}" } }
+        val owner = StaffDto(id = "o1", name = "Bohomet", role = "OWNER")
+        val vm = SettingsViewModel(owner, api, toasts, invalidations, now)
+        backgroundScope.launch { vm.store.state.collect {} }
+        runCurrent()
+        val draft = vm.state.value
+        assertEquals("10", draft.settings.taxRate)
+        assertEquals(7, draft.hours.size)
+        assertEquals("08:00", draft.hours[6].openTime)
+
+        vm.setHour(0, draft.hours[0].copy(isOpen = false, closeTime = "20:00"))
+        vm.copyMonday()
+        assertTrue(vm.state.value.hours.all { !it.isOpen && it.closeTime == "20:00" })
+        vm.saveHours()
+        runCurrent()
+        assertEquals("""{"dayOfWeek":6,"isOpen":false,"openTime":"08:00","closeTime":"20:00"}""", Json.parseToJsonElement(body("/store/hours")).jsonArray[6].toString())
+        assertEquals(Toast("Jam operasional disimpan.", ToastTone.SUCCESS), shown.last())
+
+        vm.setSettings(vm.state.value.settings.copy(taxName = "PB1", taxRate = "11", serviceRate = "5", rounding = 500))
+        vm.saveSettings("taxName", "taxRate", "serviceRate", "rounding")
+        runCurrent()
+        assertEquals("""{"taxName":"PB1","taxRate":11.0,"serviceRate":5.0,"rounding":500}""", body("/store/settings"))
+        vm.toggleSetting("qrEnabled", false)
+        runCurrent()
+        assertEquals("""{"qrEnabled":false}""", body("/store/settings"))
+        vm.setPaymentMethod("QRIS", false)
+        runCurrent()
+        assertEquals("""{"paymentMethods":{"CASH":true,"QRIS":false}}""", body("/store/settings"))
+        assertEquals(Toast("Pengaturan disimpan.", ToastTone.SUCCESS), shown.last())
+
+        // Struk: nama/alamat ke profil dulu, lalu pengaturan struk.
+        vm.setReceiptStore("Kopi Sore 2", "Jl. B")
+        vm.saveReceipt()
+        runCurrent()
+        assertEquals("""{"name":"Kopi Sore 2","address":"Jl. B"}""", body("/store"))
+        assertTrue(body("/store/receipt").contains("\"paperWidth\":\"58\""))
+        assertEquals(Toast("Pengaturan struk disimpan.", ToastTone.SUCCESS), shown.last())
+
+        vm.setHoliday("2026-12-31", "")
+        vm.addHoliday()
+        runCurrent()
+        assertEquals("""{"date":"2026-12-31","note":""}""", body("/store/holidays"))
+        vm.deleteHoliday("h1")
+        runCurrent()
+        assertEquals(Toast("Hari libur dihapus.", ToastTone.SUCCESS), shown.last())
+
+        // Staf: PIN 4 digit; email hanya untuk Manajer yang dibuat Pemilik.
+        vm.setStaffForm(StaffForm(name = "Ayu", role = "MANAGER", pin = "12a4", email = " Ayu@Mail.co "))
+        assertFalse(vm.canCreateStaff())
+        vm.setStaffForm(vm.state.value.staffForm.copy(pin = "1234"))
+        vm.createStaff()
+        runCurrent()
+        assertEquals("""{"name":"Ayu","role":"MANAGER","pin":"1234","email":"ayu@mail.co"}""", body("/staff"))
+        assertEquals(StaffForm(), vm.state.value.staffForm)
+
+        val rina = StaffDto(id = "s2", name = "Rina", role = "CASHIER", isActive = true)
+        vm.toggleStaff(rina)
+        runCurrent()
+        assertEquals("""{"isActive":false}""", body("/staff/s2/status"))
+        vm.openPin(rina)
+        vm.setNewPin("123")
+        assertFalse(vm.canSavePin())
+        vm.setNewPin("4321")
+        vm.savePin()
+        runCurrent()
+        assertEquals("""{"pin":"4321"}""", body("/staff/s2/pin"))
+        assertEquals(Toast("PIN staf diperbarui.", ToastTone.SUCCESS), shown.last())
+        assertNull(vm.state.value.pinStaff)
     }
 
     @Test

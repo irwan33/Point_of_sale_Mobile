@@ -23,7 +23,7 @@ val TAB_PATHS = mapOf(
 )
 
 /** Tab yang sudah punya layar native; tab lain dibuka di web. */
-val NATIVE_TABS = setOf("home", "pos", "orders", "kds", "inv", "prod", "tables", "web", "rep", "bill")
+val NATIVE_TABS = setOf("home", "pos", "orders", "kds", "inv", "prod", "tables", "web", "rep", "bill", "set")
 
 fun webUrl(slug: String, path: String) = "https://$slug.${ApiConfig.BASE_DOMAIN}$path"
 
