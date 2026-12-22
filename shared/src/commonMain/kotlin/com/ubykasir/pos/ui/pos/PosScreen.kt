@@ -173,6 +173,7 @@ private fun AddBanner(addTo: String, detail: String?, onCancel: () -> Unit) {
 @Composable
 private fun CategoryChips(vm: PosViewModel, textSize: Int, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsState()
+    vm.products.state.collectAsState().value // berlangganan agar daftar ikut diperbarui saat produk berubah
     val products = vm.posProducts()
     Row(modifier.horizontalScroll(rememberScrollState()).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         vm.categories().forEach { item ->
@@ -234,6 +235,7 @@ private fun ProductImage(url: String, modifier: Modifier) {
 @Composable
 private fun ColumnScope.PhoneLayout(vm: PosViewModel, staff: StaffDto) {
     val state by vm.state.collectAsState()
+    vm.products.state.collectAsState().value // berlangganan agar daftar ikut diperbarui saat produk berubah
     val visible = vm.visibleProducts()
     CategoryChips(vm, 13, Modifier.padding(bottom = 12.dp))
     Box(Modifier.padding(bottom = 12.dp)) { SearchRow(vm, 48, 15, 12, 20) }
@@ -432,6 +434,7 @@ private fun ColumnScope.TabletLayout(vm: PosViewModel, staff: StaffDto, lg: Bool
 
 @Composable
 private fun Catalog(vm: PosViewModel, modifier: Modifier) {
+    vm.products.state.collectAsState().value // berlangganan agar daftar ikut diperbarui saat produk berubah
     val visible = vm.visibleProducts()
     BoxWithConstraints(modifier) {
         val columns = if (maxWidth >= 1280.dp - 380.dp - 64.dp) 3 else 2
