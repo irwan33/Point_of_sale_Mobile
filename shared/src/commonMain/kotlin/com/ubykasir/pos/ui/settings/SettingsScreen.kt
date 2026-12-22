@@ -471,8 +471,7 @@ private fun DataTab(vm: SettingsViewModel, lg: Boolean) {
             WebButton("Buka impor CSV")
         }
         Panel {
-            T("Versi MVP · PostgreSQL + Prisma + Fastify + Next.js", 10, Lv.muted)
-            T("Data transaksi tersimpan di database.", 10, Lv.muted, modifier = Modifier.padding(top = 4.dp))
+            T("Data transaksi tersimpan di database.", 10, Lv.muted)
         }
     }, {
         if (audit) Panel("Audit perubahan") {
