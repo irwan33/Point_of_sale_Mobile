@@ -647,6 +647,17 @@ data class Expense(
 )
 
 @Serializable
+data class PeriodClose(
+    val id: String = "",
+    val yearMonth: String = "",
+    val closedAt: String = "",
+    val closedByName: String? = null,
+    val note: String = "",
+    val isClosed: Boolean = false,
+    val reopenReason: String? = null,
+)
+
+@Serializable
 data class CashCount(
     val id: String = "",
     val date: String = "",

@@ -35,6 +35,7 @@ import com.ubykasir.pos.ui.finance.FinanceViewModel
 import com.ubykasir.pos.ui.finance.ExpensesViewModel
 import com.ubykasir.pos.ui.finance.CashCountsViewModel
 import com.ubykasir.pos.ui.finance.CountActions
+import com.ubykasir.pos.ui.finance.PeriodCloseViewModel
 import com.ubykasir.pos.data.StaffDto
 import com.ubykasir.pos.ui.billing.BillingViewModel
 import com.ubykasir.pos.ui.billing.invoiceTone
@@ -736,6 +737,41 @@ class ViewModelTest {
         assertEquals(Toast("Penyesuaian kas di-void.", ToastTone.SUCCESS), shown.last())
         vm.openVoid(c3, adjustment = false); vm.setNote("dobel"); vm.saveVoid(); runCurrent()
         assertEquals(Toast("Pencocokan kas di-void.", ToastTone.SUCCESS), shown.last())
+    }
+
+    @Test
+    fun periodCloseSendsOptionalSkipsAndReopenNeedsPin() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        fun body(path: String) = (requests.last { it.method != HttpMethod.Get && it.url.encodedPath.endsWith(path) }.body as TextContent).text
+        route("GET /period-closes") { """[{"id":"p1","yearMonth":"2026-11","isClosed":true}]""" }
+        route("POST /period-closes") { "{}" }
+        route("POST /period-closes/p1/reopen") { "{}" }
+        val vm = PeriodCloseViewModel(StaffDto(role = "OWNER", permissions = listOf("view_reports", "manage_period_close")), api, toasts, invalidations, now) { kotlinx.datetime.LocalDate(2026, 12, 22) }
+        backgroundScope.launch { vm.closes.state.collect {} }
+        runCurrent()
+        assertTrue(vm.canWrite)
+        assertEquals("2026-12", vm.state.value.yearMonth)
+        vm.update { it.copy(open = true, yearMonth = "2026-11", note = "beres") }
+        vm.close()
+        runCurrent()
+        assertEquals("""{"yearMonth":"2026-11","note":"beres"}""", body("/period-closes"))
+        assertEquals(Toast("Periode ditutup.", ToastTone.SUCCESS), shown.last())
+        vm.update { it.copy(skipReason = "belum hitung", skipPendingReason = "uji") }
+        vm.close()
+        runCurrent()
+        assertEquals("""{"yearMonth":"2026-11","note":"","skipCashCountReason":"belum hitung","skipPendingOrdersReason":"uji"}""", body("/period-closes"))
+
+        vm.update { it.copy(reopenTarget = vm.closes.value.data!![0], reopenReason = "koreksi", reopenPin = "12a3") }
+        assertEquals("123", vm.state.value.reopenPin)
+        assertFalse(vm.canReopen())
+        vm.update { it.copy(reopenPin = "1234") }
+        assertTrue(vm.canReopen())
+        vm.reopen()
+        runCurrent()
+        assertEquals("""{"reason":"koreksi","pin":"1234"}""", body("/p1/reopen"))
+        assertEquals(Toast("Periode dibuka kembali.", ToastTone.SUCCESS), shown.last())
+        assertEquals(null, vm.state.value.reopenTarget)
     }
 
     @Test
