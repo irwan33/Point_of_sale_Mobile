@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
@@ -19,11 +21,27 @@ android {
         versionName = "0.1.0"
     }
 
-    // Signing rilis belum ada (keputusan pemilik no. 5): debug memakai debug keystore bawaan,
-    // keystore rilis disimpan di luar repo dan ditambahkan saat rilis pertama.
+    // Keystore rilis di luar repo: ~/.ubykasir/keystore.properties (atau -Pubykasir.signing=<berkas>) berisi
+    // storeFile, storePassword, keyAlias, keyPassword. Tanpa berkas itu rilis dibuat tanpa tanda tangan.
+    val signingFile = file(
+        providers.gradleProperty("ubykasir.signing")
+            .orElse("${System.getProperty("user.home")}/.ubykasir/keystore.properties").get(),
+    )
+    val signing = Properties().apply { if (signingFile.exists()) signingFile.inputStream().use(::load) }
+    if (!signing.isEmpty) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
