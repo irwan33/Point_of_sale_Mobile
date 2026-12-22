@@ -743,11 +743,29 @@ data class FixedAsset(
 )
 
 @Serializable
+data class LoanPaymentDto(val id: String = "", val date: String = "", val principalAmount: Double = 0.0, val interestAmount: Double = 0.0)
+
+@Serializable
+data class LoanInstallment(val id: String = "", val dueDate: String = "", val principalAmount: Double = 0.0, val interestAmount: Double = 0.0, val status: String = "")
+
+@Serializable
 data class Loan(
     val id: String = "",
     val lender: String = "",
     val principal: Double = 0.0,
+    val disbursementDate: String = "",
+    val annualRatePercent: Double = 0.0,
+    val tenorMonths: Int = 0,
+    val installmentMethod: String = "",
+    val accrueInterest: Boolean = false,
+    val status: String = "",
+    val statusLabel: String = "",
+    val paidPrincipal: Double = 0.0,
     val outstandingPrincipal: Double = 0.0,
+    val paidInterest: Double = 0.0,
+    val voidedAt: String? = null,
+    val payments: List<LoanPaymentDto> = emptyList(),
+    val installments: List<LoanInstallment> = emptyList(),
 )
 
 @Serializable

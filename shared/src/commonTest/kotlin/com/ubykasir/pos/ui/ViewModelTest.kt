@@ -40,6 +40,8 @@ import com.ubykasir.pos.ui.finance.CostAuditViewModel
 import com.ubykasir.pos.ui.finance.FixedAssetsViewModel
 import com.ubykasir.pos.ui.finance.EquityViewModel
 import com.ubykasir.pos.ui.finance.EquityDraft
+import com.ubykasir.pos.ui.finance.LoansViewModel
+import com.ubykasir.pos.ui.finance.LoanPayment
 import com.ubykasir.pos.ui.finance.auditSummary
 import com.ubykasir.pos.ui.finance.auditInputLine
 import com.ubykasir.pos.ui.finance.auditIngredientLine
@@ -885,6 +887,65 @@ class ViewModelTest {
         vm.openVoid(vm.equity.value.data!!.items[0]); vm.setVoidReason("dobel"); vm.saveVoid(); runCurrent()
         assertEquals("""{"reason":"dobel"}""", body("/q1/void"))
         assertEquals(Toast("Entri di-void.", ToastTone.SUCCESS), shown.last())
+    }
+
+    @Test
+    fun loansCreatePayScheduleAndVoidMatchWeb() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        fun body(path: String) = (requests.last { it.method != HttpMethod.Get && it.url.encodedPath.endsWith(path) }.body as TextContent).text
+        route("GET /loans") {
+            """[{"id":"l1","lender":"Bank A","principal":1200,"outstandingPrincipal":1200,"status":"ACTIVE","payments":[],
+                 "installments":[{"id":"n1","dueDate":"2027-01-22","principalAmount":600,"interestAmount":12.5,"status":"SCHEDULED"},
+                                 {"id":"n2","dueDate":"2027-02-22","principalAmount":600,"interestAmount":6,"status":"SCHEDULED"}]}]"""
+        }
+        route("GET /reports/financial") { """{"balance":{"assets":{"current":{"cash":100}}}}""" }
+        listOf("POST /loans", "POST /loans/l1/payments", "PUT /loans/l1/installments", "POST /loans/l1/void").forEach { route(it) { "{}" } }
+        val vm = LoansViewModel(StaffDto(role = "OWNER", permissions = listOf("view_reports", "manage_loans")), api, toasts, invalidations, now) { kotlinx.datetime.LocalDate(2026, 12, 22) }
+        backgroundScope.launch { vm.loans.state.collect {} }
+        runCurrent()
+        assertTrue(vm.canWrite)
+        val loan = vm.loans.value.data!![0]
+        assertTrue(vm.canEditSchedule(loan))
+
+        vm.setDraft(vm.state.value.draft.copy(lender = "Bank B", principal = "abc"))
+        vm.create(); runCurrent()
+        assertEquals(Toast("Pokok dan tenor harus valid.", ToastTone.ERROR), shown.last())
+        vm.setDraft(vm.state.value.draft.copy(principal = "5000000", annualRatePercent = "x", installmentMethod = "ANUITAS", accrueInterest = true))
+        vm.create(); runCurrent()
+        assertEquals("""{"lender":"Bank B","principal":5000000.0,"disbursementDate":"2026-12-22","annualRatePercent":0.0,"tenorMonths":12.0,"installmentMethod":"ANUITAS","accrueInterest":true}""", body("/loans"))
+        assertEquals(Toast("Pinjaman dicatat.", ToastTone.SUCCESS), shown.last())
+
+        // Bayar angsuran: nominal dari jadwal, installmentId ikut; tunai > kas minta konfirmasi.
+        vm.payInstallment(loan, loan.installments[0])
+        assertEquals(LoanPayment("l1", "n1", "2026-12-22", "600", "12.5", "TRANSFER"), vm.state.value.payment)
+        vm.setPayment(vm.state.value.payment!!.copy(method = "CASH"))
+        vm.pay(); runCurrent()
+        assertEquals("Kas tersedia Rp 100 lebih kecil dari pembayaran pinjaman tunai Rp 613. Lanjutkan? Kas akan menjadi Rp -512.", vm.cashGuard.prompt.value)
+        vm.cashGuard.answer(true); runCurrent()
+        assertEquals("""{"date":"2026-12-22","principalAmount":600.0,"interestAmount":12.5,"method":"CASH","installmentId":"n1"}""", body("/l1/payments"))
+        assertEquals(Toast("Pembayaran pinjaman dicatat.", ToastTone.SUCCESS), shown.last())
+        assertEquals(null, vm.state.value.payment)
+        vm.payLoan(loan)
+        assertEquals(LoanPayment("l1", null, "2026-12-22", "1200", "0", "TRANSFER"), vm.state.value.payment)
+        vm.setPayment(vm.state.value.payment!!.copy(principalAmount = "0"))
+        assertFalse(vm.canPay())
+
+        vm.editSchedule(loan)
+        assertTrue(vm.canSaveSchedule())
+        vm.setRow(1, vm.state.value.scheduleRows[1].copy(principalAmount = "500"))
+        assertFalse(vm.canSaveSchedule())
+        vm.addRow()
+        vm.setRow(2, vm.state.value.scheduleRows[2].copy(principalAmount = "100", dueDate = "2027-03-22"))
+        assertEquals(1200.0, vm.scheduleTotal())
+        vm.removeRow(0); vm.setRow(1, vm.state.value.scheduleRows[1].copy(principalAmount = "700"))
+        vm.saveSchedule(); runCurrent()
+        assertEquals("""{"installments":[{"dueDate":"2027-02-22","principalAmount":500.0,"interestAmount":6.0},{"dueDate":"2027-03-22","principalAmount":700.0,"interestAmount":0.0}]}""", body("/l1/installments"))
+        assertEquals(Toast("Jadwal angsuran diperbarui.", ToastTone.SUCCESS), shown.last())
+
+        vm.openVoid(loan); vm.setVoidReason("batal"); vm.saveVoid(); runCurrent()
+        assertEquals("""{"reason":"batal"}""", body("/l1/void"))
+        assertEquals(Toast("Pinjaman di-void.", ToastTone.SUCCESS), shown.last())
     }
 
     @Test

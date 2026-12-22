@@ -43,6 +43,9 @@ class PosApi(private val client: ApiClient) {
     suspend fun createFixedAsset(body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/fixed-assets", body)
     suspend fun voidFixedAsset(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/fixed-assets/${id.encodeURLPathPart()}/void", body)
     suspend fun loans(query: String): List<Loan> = client.get("/loans$query")
+    suspend fun createLoan(body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/loans", body)
+    suspend fun loanAction(id: String, action: String, body: JsonObject, method: HttpMethod = HttpMethod.Post): JsonElement =
+        client.send(method, "/loans/${id.encodeURLPathPart()}/$action", body)
     suspend fun periodCloses(): List<PeriodClose> = client.get("/period-closes")
     suspend fun closePeriod(body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/period-closes", body)
     suspend fun reopenPeriod(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/period-closes/${id.encodeURLPathPart()}/reopen", body)
