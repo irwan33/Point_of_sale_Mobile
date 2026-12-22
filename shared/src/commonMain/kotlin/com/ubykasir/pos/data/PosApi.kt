@@ -36,6 +36,12 @@ class PosApi(private val client: ApiClient) {
     suspend fun financialReport(query: String): FinancialReport = client.get("/reports/financial$query")
     suspend fun ingredientCostAudit(): IngredientCostAudit = client.get("/reports/ingredient-cost-audit")
     suspend fun hppBackfillDryRun(): HppBackfill = client.get("/reports/hpp-backfill/dry-run")
+    suspend fun purchases(query: String): PurchaseList = client.get("/purchases$query")
+    suspend fun suppliers(): List<Supplier> = client.get("/suppliers")
+    suspend fun createSupplier(body: JsonObject): Supplier = client.send(HttpMethod.Post, "/suppliers", body)
+    suspend fun createPurchase(body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/purchases", body)
+    suspend fun purchaseAction(id: String, action: String, body: JsonObject): JsonElement =
+        client.send(HttpMethod.Post, "/purchases/${id.encodeURLPathPart()}/$action", body)
     suspend fun equity(query: String): EquityList = client.get("/equity$query")
     suspend fun createEquity(body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/equity", body)
     suspend fun voidEquity(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/equity/${id.encodeURLPathPart()}/void", body)
@@ -103,7 +109,7 @@ class PosApi(private val client: ApiClient) {
     suspend fun saveRecipe(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Put, "/products/${id.encodeURLPathPart()}/recipe", body)
 
     // Inventori (apps/web/app/app/inventory).
-    suspend fun ingredients(): List<Ingredient> = client.get("/ingredients?limit=100&active=true")
+    suspend fun ingredients(limit: Int = 100): List<Ingredient> = client.get("/ingredients?limit=$limit&active=true")
     suspend fun stockMovements(query: String): List<StockMovement> = client.get("/stock-movements$query")
     suspend fun ingredientAction(id: String, action: String, body: JsonObject): JsonElement =
         client.send(HttpMethod.Post, "/ingredients/${id.encodeURLPathPart()}/$action", body)

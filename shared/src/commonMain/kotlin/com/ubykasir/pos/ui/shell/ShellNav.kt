@@ -1,5 +1,7 @@
 package com.ubykasir.pos.ui.shell
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 /** Navigasi antar tab shell; path web yang belum diport dibuka di peramban (keputusan pemilik no. 13). */
 class ShellNav(
@@ -10,7 +12,16 @@ class ShellNav(
     /** Pesanan dengan pesanan terpilih (`/app/orders?order=NO`). */
     val openOrder: (String) -> Unit,
 ) {
+    /** Subhalaman Finance yang diminta lewat go("/app/finance/<nama>"); dibaca dan dikosongkan oleh FinanceHost. */
+    var financePage by androidx.compose.runtime.mutableStateOf<String?>(null)
+
     fun go(path: String) {
+        val sub = path.removePrefix("/app/finance/").takeIf { it != path }
+        if (sub != null && "fin" in NATIVE_TABS && sub in com.ubykasir.pos.ui.finance.NATIVE_FINANCE_PAGES) {
+            financePage = sub
+            openTab("fin")
+            return
+        }
         val tab = TAB_PATHS.entries.firstOrNull { it.value == path }?.key
         if (tab != null && tab in NATIVE_TABS) openTab(tab) else openWeb(path)
     }

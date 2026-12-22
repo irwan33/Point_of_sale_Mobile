@@ -707,6 +707,35 @@ data class Expense(
 )
 
 @Serializable
+data class Supplier(val id: String = "", val name: String = "", val contact: String = "")
+
+@Serializable
+data class PurchaseItem(val ingredientName: String = "", val quantity: Double = 0.0, val unit: String = "")
+
+@Serializable
+data class Purchase(
+    val id: String = "",
+    val date: String = "",
+    val reference: String? = null,
+    val status: String = "",
+    val statusLabel: String = "",
+    val totalAmount: Double = 0.0,
+    val paidAmount: Double = 0.0,
+    val refundedAmount: Double = 0.0,
+    val netPaidAmount: Double = 0.0,
+    val remainingAmount: Double = 0.0,
+    val supplier: Supplier = Supplier(),
+    val voidReason: String? = null,
+    val items: List<PurchaseItem> = emptyList(),
+)
+
+@Serializable
+data class PurchaseSummary(val totalAmount: Double = 0.0, val paidAmount: Double = 0.0, val outstanding: Double = 0.0)
+
+@Serializable
+data class PurchaseList(val items: List<Purchase> = emptyList(), val summary: PurchaseSummary = PurchaseSummary())
+
+@Serializable
 data class EquityEntry(
     val id: String = "",
     val date: String = "",

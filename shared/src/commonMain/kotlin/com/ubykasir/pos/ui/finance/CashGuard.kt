@@ -43,9 +43,14 @@ class CashGuard(private val api: PosApi, private val today: () -> LocalDate) {
             return true
         }
         if (cash - amount >= -0.01) return true
+        return ask("Kas tersedia ${cashMoney(cash)} lebih kecil dari $label ${cashMoney(amount)}. Lanjutkan? Kas akan menjadi ${cashMoney(cash - amount)}.")
+    }
+
+    /** window.confirm: tampilkan dialog dan tunggu jawaban. */
+    suspend fun ask(text: String): Boolean {
         val answer = CompletableDeferred<Boolean>()
         pending = answer
-        _prompt.value = "Kas tersedia ${cashMoney(cash)} lebih kecil dari $label ${cashMoney(amount)}. Lanjutkan? Kas akan menjadi ${cashMoney(cash - amount)}."
+        _prompt.value = text
         return try {
             answer.await()
         } finally {
@@ -63,7 +68,7 @@ class CashGuard(private val api: PosApi, private val today: () -> LocalDate) {
 fun CashGuardDialog(guard: CashGuard) {
     val prompt by guard.prompt.collectAsState()
     prompt?.let { text ->
-        PosModal({ guard.answer(false) }, "Kas tidak cukup", maxWidth = 384.dp, footer = { ModalActions({ guard.answer(false) }, { guard.answer(true) }, "Lanjutkan") }) {
+        PosModal({ guard.answer(false) }, "Konfirmasi", maxWidth = 384.dp, footer = { ModalActions({ guard.answer(false) }, { guard.answer(true) }, "Lanjutkan") }) {
             T(text, 12)
         }
     }

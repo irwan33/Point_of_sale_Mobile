@@ -42,6 +42,10 @@ import com.ubykasir.pos.ui.finance.EquityViewModel
 import com.ubykasir.pos.ui.finance.EquityDraft
 import com.ubykasir.pos.ui.finance.LoansViewModel
 import com.ubykasir.pos.ui.finance.LoanPayment
+import com.ubykasir.pos.ui.finance.PurchasesViewModel
+import com.ubykasir.pos.ui.finance.PurchaseActions
+import com.ubykasir.pos.ui.finance.PurchaseItemDraft
+import com.ubykasir.pos.ui.finance.PurchasePay
 import com.ubykasir.pos.ui.finance.auditSummary
 import com.ubykasir.pos.ui.finance.auditInputLine
 import com.ubykasir.pos.ui.finance.auditIngredientLine
@@ -946,6 +950,84 @@ class ViewModelTest {
         vm.openVoid(loan); vm.setVoidReason("batal"); vm.saveVoid(); runCurrent()
         assertEquals("""{"reason":"batal"}""", body("/l1/void"))
         assertEquals(Toast("Pinjaman di-void.", ToastTone.SUCCESS), shown.last())
+    }
+
+    @Test
+    fun purchasesValidateConfirmDeviationAndSendWebBodies() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        fun body(path: String) = (requests.last { it.method != HttpMethod.Get && it.url.encodedPath.endsWith(path) }.body as TextContent).text
+        route("GET /purchases") {
+            """{"items":[{"id":"p1","status":"PARTIAL","totalAmount":300,"paidAmount":100,"netPaidAmount":100,"remainingAmount":200,"supplier":{"id":"s1","name":"Toko A"}},
+                         {"id":"p2","status":"UNPAID","totalAmount":50,"netPaidAmount":0,"remainingAmount":50,"supplier":{"id":"s1","name":"Toko A"}}],
+               "summary":{"totalAmount":350,"paidAmount":100,"outstanding":250}}"""
+        }
+        route("GET /suppliers") { """[{"id":"s1","name":"Toko A"}]""" }
+        route("GET /ingredients") { """[{"id":"i1","name":"Susu","baseUnit":"g","costPerBaseUnit":10,"units":[{"name":"kg","conversionFactor":1000}]}]""" }
+        route("GET /reports/financial") { """{"balance":{"assets":{"current":{"cash":999999}}}}""" }
+        route("POST /suppliers") { """{"id":"s2","name":"Toko B"}""" }
+        listOf("POST /purchases", "POST /purchases/p1/payments", "POST /purchases/p1/refunds", "POST /purchases/p2/void").forEach { route(it) { "{}" } }
+        val vm = PurchasesViewModel(StaffDto(role = "MANAGER", permissions = listOf("manage_purchases")), api, toasts, invalidations, now) { kotlinx.datetime.LocalDate(2026, 12, 22) }
+        backgroundScope.launch { vm.purchases.state.collect {} }
+        backgroundScope.launch { vm.suppliers.state.collect {} }
+        backgroundScope.launch { vm.ingredients.state.collect {} }
+        runCurrent()
+        assertTrue(vm.canView)
+        val (p1, p2) = vm.purchases.value.data!!.items
+        assertEquals(PurchaseActions(pay = true, refund = true, void = false), vm.actions(p1))
+        assertEquals(PurchaseActions(pay = true, refund = false, void = true), vm.actions(p2))
+
+        vm.openCreate(true)
+        vm.create(); runCurrent()
+        assertEquals(Toast("Pilih supplier.", ToastTone.ERROR), shown.last())
+        vm.setHeader(supplierId = "s1")
+        vm.create(); runCurrent()
+        assertEquals(Toast("Lengkapi bahan dan satuan pada setiap item.", ToastTone.ERROR), shown.last())
+        val key = vm.state.value.items[0].key
+        vm.selectIngredient(key, "i1")
+        assertEquals(PurchaseItemDraft(key, "i1", "g", "1", "10"), vm.state.value.items[0])
+        vm.updateItem(key) { it.copy(unit = "kg", quantity = "2", unitCost = "40000") }
+        assertEquals(80000.0, vm.draftTotal())
+        vm.create(); runCurrent()
+        assertEquals("Harga satuan menyimpang dari rata-rata bahan (lebih dari 3x atau kurang dari 1/3):\nSusu: Rp 40.000/kg vs rata-rata Rp 10.000/kg (4.00x)\n\nTetap simpan?", vm.confirm.prompt.value)
+        vm.confirm.answer(false); runCurrent()
+        assertEquals(Toast("Pembelian dibatalkan karena harga menyimpang.", ToastTone.ERROR), shown.last())
+        vm.updateItem(key) { it.copy(unitCost = "12000") }
+        vm.create(); runCurrent()
+        assertEquals("""{"supplierId":"s1","date":"2026-12-22","items":[{"ingredientId":"i1","quantity":2.0,"unit":"kg","unitCost":12000.0}]}""", body("/purchases"))
+        assertEquals(Toast("Pembelian dibuat.", ToastTone.SUCCESS), shown.last())
+        assertEquals("", vm.state.value.supplierId)
+
+        vm.openPayment(p1)
+        assertEquals(PurchasePay("p1", "2026-12-22", "200", "TRANSFER"), vm.state.value.payment)
+        vm.savePayment(); runCurrent()
+        assertEquals("""{"date":"2026-12-22","amount":200.0,"method":"TRANSFER"}""", body("/p1/payments"))
+        assertEquals(Toast("Pembayaran dicatat.", ToastTone.SUCCESS), shown.last())
+        vm.openRefund(p1)
+        assertEquals("100", vm.state.value.refund!!.amount)
+        vm.saveRefund(); runCurrent()
+        assertEquals(Toast("Pengembalian dana dicatat.", ToastTone.SUCCESS), shown.last())
+        vm.openVoid(p2); vm.setVoidReason("nota batal"); vm.saveVoid(); runCurrent()
+        assertEquals("""{"reason":"nota batal"}""", body("/p2/void"))
+
+        vm.openSupplier(true); vm.setSupplierDraft("T", "")
+        assertFalse(vm.canSaveSupplier())
+        vm.setSupplierDraft("Toko B", "0812"); vm.saveSupplier(); runCurrent()
+        assertEquals("""{"name":"Toko B","contact":"0812"}""", body("/suppliers"))
+        assertEquals("s2", vm.state.value.supplierId)
+        assertEquals(Toast("Supplier ditambahkan.", ToastTone.SUCCESS), shown.last())
+    }
+
+    @Test
+    fun financeSubpageLinksOpenNativeFinanceTab() {
+        val tabs = mutableListOf<String>()
+        val web = mutableListOf<String>()
+        val nav = com.ubykasir.pos.ui.shell.ShellNav({ tabs += it }, { web += it }, {}, {})
+        nav.go("/app/finance/expenses")
+        assertEquals(listOf("fin"), tabs)
+        assertEquals("expenses", nav.financePage)
+        nav.go("/app/finance/unknown")
+        assertEquals(listOf("/app/finance/unknown"), web)
     }
 
     @Test
