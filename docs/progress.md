@@ -307,3 +307,6 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Belum dicek di emulator: menyimpan produk dan membuat pesanan menulis data produksi.
 - Menunggu pemilik: deploy server dengan migrasi sebelum APK ini dipakai untuk online food (server lama membuang serviceFee dan memakai service toko).
 - Lanjutan (commit 1fa3327): uji tampilan di emulator tablet (anf, tanpa konfirmasi order) menemukan total popup tidak ikut berubah saat fee diisi (label sudah "Service fee (10%)" tetapi Rp0); penyebab sama: `PaymentModal` memanggil `vm.totals()` di luar lambda yang membaca state. `totals(s)` kini menerima state yang di-collect (PaymentModal, PhoneLayout, CheckoutButton, localOrder). Bukti setelah perbaikan: 10% -> "Service fee (10%) Rp2.000, Total Rp22.000"; Rp 3000 -> "Service fee Rp3.000, Total Rp23.000" (anf tanpa pajak). Keranjang dikosongkan, tidak ada pesanan dibuat. Tes 86/0.
+
+## Tahap 4.17: Hapus teks versi di Data dan sistem (commit a59e9f5)
+- Sama dengan web: baris "Versi MVP · PostgreSQL + Prisma + Fastify + Next.js" dihapus. Tes 86 lulus, 0 gagal.
