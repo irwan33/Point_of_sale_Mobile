@@ -1278,6 +1278,43 @@ class ViewModelTest {
     }
 
     @Test
+    fun posConfirmPrintsReceiptAndKitchenTicketsByCategory() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /products") {
+            """[{"id":"p1","name":"Latte","category":{"id":"coffee","name":"Coffee"}},{"id":"p2","name":"Croissant","category":{"id":"dessert","name":"Desserts"}}]"""
+        }
+        route("POST /orders") {
+            """{"order":{"orderNo":"POS-9","createdAt":"2026-12-22T10:00:00Z","items":[{"id":"i1","productId":"p1","name":"Latte","quantity":2},{"id":"i2","productId":"p2","name":"Croissant","quantity":1}]}}"""
+        }
+        route("GET /orders/POS-9/receipt") { """{"order":{"orderNo":"POS-9","createdAt":"2026-12-22T10:00:00Z"},"store":{"name":"Kopi Sore"}}""" }
+        val sent = mutableListOf<Pair<String, String>>()
+        val printers = object : com.ubykasir.pos.print.Printers {
+            override val pairHint = ""
+            override suspend fun list() = emptyList<com.ubykasir.pos.print.PrinterDevice>()
+            override suspend fun send(id: String, bytes: ByteArray) { sent += id to bytes.decodeToString() }
+        }
+        val printer = com.ubykasir.pos.print.PrintService(printers, MemoryPreferences(), toasts, this)
+        printer.select(com.ubykasir.pos.print.PrinterDevice("KASIR", "Kasir"))
+        printer.addKitchen()
+        val id = printer.state.value.kitchens.single().id
+        printer.updateKitchen(id) { it.copy(name = "Dapur minuman", printer = com.ubykasir.pos.print.PrinterDevice("BAR", "Bar"), categoryIds = listOf("coffee")) }
+        val vm = PosViewModel(null, api, toasts, invalidations, now, printer)
+        backgroundScope.launch { vm.products.state.collect {} }
+        runCurrent()
+
+        vm.addLine(latte, emptyList(), 2, "")
+        vm.createOrder(isPhone = false)
+        // Bukan advanceUntilIdle: produk dimuat ulang tiap 20 detik sehingga antrean tidak pernah kosong.
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(listOf("KASIR", "BAR"), sent.map { it.first }, shown.map { it.message }.toString())
+        assertTrue("Kopi Sore" in sent[0].second)
+        assertTrue("2x Latte" in sent[1].second && "Croissant" !in sent[1].second)
+        assertEquals("Dicetak ke Kasir, Bar.", shown.last().message)
+    }
+
+    @Test
     fun homeVariantCountsOnboardingAndConfirm() = runTest {
         val now = setup()
         session.signIn("kopisore", "jwt-1")

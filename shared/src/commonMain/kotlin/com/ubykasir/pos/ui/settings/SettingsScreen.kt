@@ -44,6 +44,7 @@ import com.ubykasir.pos.core.format.initials
 import com.ubykasir.pos.core.model.Domain
 import com.ubykasir.pos.core.money.formatIDR
 import com.ubykasir.pos.data.StoreDto
+import com.ubykasir.pos.print.KitchenPrinterSettings
 import com.ubykasir.pos.print.PrinterRow
 import com.ubykasir.pos.print.rememberPrintService
 import com.ubykasir.pos.ui.components.Badge
@@ -372,7 +373,10 @@ private fun ReceiptTab(vm: SettingsViewModel, state: SettingsState, store: Store
             }
         }
         // Pengganti BluetoothPrinterCard web: printer Bluetooth aplikasi (PrintService).
-        Panel("Printer Bluetooth") { PrinterRow(rememberPrintService()) }
+        val printService = rememberPrintService()
+        Panel("Printer struk (kasir)") { PrinterRow(printService) }
+        val categories by vm.categories.state.collectAsState()
+        Panel("Printer dapur") { KitchenPrinterSettings(printService, categories.data.orEmpty()) }
     })
 }
 

@@ -6,6 +6,8 @@ import com.ubykasir.pos.core.money.formatIDR
 import com.ubykasir.pos.core.money.jsNumberString
 import com.ubykasir.pos.core.money.receiptDifference
 import com.ubykasir.pos.core.money.receiptNumber
+import com.ubykasir.pos.data.OrderDto
+import com.ubykasir.pos.data.OrderItemDto
 import com.ubykasir.pos.data.ReceiptResponse
 import com.ubykasir.pos.ui.reports.ClosingPrint
 import com.ubykasir.pos.ui.reports.receiptGroups
@@ -94,6 +96,29 @@ fun receiptLines(data: ReceiptResponse, zone: TimeZone = TimeZone.currentSystemD
     row("Bayar", order.paymentStatusLabel + (order.paymentMethodLabel?.let { " · $it" } ?: ""))
     rule()
     center(receipt?.footer?.takeIf { it.isNotEmpty() } ?: "Terima kasih sudah berkunjung")
+}.all
+
+/** Item pesanan per printer dapur menurut kategori produk; printer tanpa perangkat atau tanpa item dilewati. */
+fun kitchenTickets(order: OrderDto, categoryOf: (productId: String) -> String?, kitchens: List<KitchenPrinter>): List<Pair<KitchenPrinter, List<OrderItemDto>>> =
+    kitchens.filter { it.printer != null }.mapNotNull { kitchen ->
+        val items = order.items.filter { item -> item.productId?.let(categoryOf) in kitchen.categoryIds }
+        if (items.isEmpty()) null else kitchen to items
+    }
+
+/** Tiket dapur: item, add-on, dan catatan tanpa harga. */
+fun kitchenLines(title: String, order: OrderDto, items: List<OrderItemDto>, zone: TimeZone = TimeZone.currentSystemDefault()): List<PrintLine> = Lines().apply {
+    center(title.uppercase(), bold = true)
+    rule()
+    row("No", order.orderNo)
+    row("Waktu", formatDateTime(order.createdAt, zone))
+    row("Layanan", order.typeLabel + (order.tableName?.let { " · $it" } ?: ""))
+    rule()
+    items.forEach { item ->
+        wrap(printable("${item.quantity}x ${item.name}"), COLUMNS).forEach { all += PrintLine(it, bold = true) }
+        item.modifiers.forEach { text("  + ${it.name}") }
+        if (item.note.isNotBlank()) text("  Catatan: ${item.note}")
+    }
+    if (order.note.isNotBlank()) { rule(); text("Catatan: ${order.note}") }
 }.all
 
 /** closing-receipt.tsx "Laporan Tutup Kasir". */

@@ -97,6 +97,8 @@ class SettingsViewModel(
     val staffList = Query(viewModelScope, now = now::millis, keys = setOf("staff"), invalidations = invalidations) { api.staffList() }
     val entitlements = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("entitlements"), invalidations = invalidations) { api.entitlements() }
     val audit = Query(viewModelScope, now = now::millis, keys = setOf("audit"), invalidations = invalidations) { api.auditLogs() }
+    /** Untuk printer dapur: kategori yang dicetak tiap printer. */
+    val categories = Query(viewModelScope, now = now::millis, keys = setOf("categories"), invalidations = invalidations) { api.categories() }
 
     private var initializedStore: String? = null
 

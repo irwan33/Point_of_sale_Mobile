@@ -21,6 +21,12 @@ import com.ubykasir.pos.data.StoreDto
 import com.ubykasir.pos.data.apiErrorMessage
 import com.ubykasir.pos.ui.state.Invalidations
 import com.ubykasir.pos.ui.state.Now
+import com.ubykasir.pos.print.PrintService
+import com.ubykasir.pos.print.PrinterDevice
+import com.ubykasir.pos.print.escPos
+import com.ubykasir.pos.print.kitchenLines
+import com.ubykasir.pos.print.kitchenTickets
+import com.ubykasir.pos.print.receiptLines
 import com.ubykasir.pos.ui.state.Query
 import com.ubykasir.pos.ui.state.ToastTone
 import com.ubykasir.pos.ui.state.Toasts
@@ -95,6 +101,7 @@ class PosViewModel(
     private val toasts: Toasts,
     private val invalidations: Invalidations,
     now: Now = Now.System,
+    private val printer: PrintService? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(PosState())
     val state: StateFlow<PosState> = _state
@@ -303,6 +310,29 @@ class PosViewModel(
         _state.update { it.copy(orderOpen = false, paymentOpen = true) }
     }
 
+    /** Setelah Konfirmasi Order: struk ke printer kasir, tiket ke printer dapur sesuai kategori produk. */
+    private suspend fun autoPrint(printer: PrintService, order: OrderDto) = try {
+        buildPrintJobs(printer.state.value, order).let(printer::printJobs)
+    } catch (error: Exception) {
+        toasts.show("Gagal menyiapkan cetakan: ${error.message ?: "coba Cetak Struk"}", ToastTone.ERROR)
+    }
+
+    private suspend fun buildPrintJobs(setup: PrintService.State, order: OrderDto): List<Pair<PrinterDevice, ByteArray>> {
+        val jobs = mutableListOf<Pair<PrinterDevice, ByteArray>>()
+        setup.selected?.let { device ->
+            try {
+                jobs += device to escPos(receiptLines(api.receipt(order.orderNo)))
+            } catch (error: Exception) {
+                toasts.show("Struk belum tercetak: ${apiErrorMessage(error)}", ToastTone.ERROR)
+            }
+        }
+        val categories = products.value.data.orEmpty().associate { it.id to it.category.id }
+        kitchenTickets(order, categories::get, setup.kitchens).forEach { (kitchen, items) ->
+            jobs += kitchen.printer!! to escPos(kitchenLines(kitchen.name, order, items))
+        }
+        return jobs
+    }
+
     private fun lines() = _state.value.cart.map { OrderLineBody(it.productId, it.quantity, it.modifierIds, it.note) }
 
     fun createOrder(isPhone: Boolean) {
@@ -333,6 +363,8 @@ class PosViewModel(
                 }
                 correctPaymentMethod()
                 toasts.show("Order berhasil dibuat.", ToastTone.SUCCESS)
+                // Terpisah dari try order: gagal cetak tidak boleh terlihat seperti order gagal.
+                printer?.let { p -> viewModelScope.launch { autoPrint(p, result.order) } }
                 invalidations.invalidate("products", "orders", "dashboard", "tables", "ingredients")
             } catch (error: Exception) {
                 _state.update { it.copy(creating = false) }
