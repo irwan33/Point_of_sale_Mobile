@@ -122,6 +122,23 @@ class MoneyTest {
     }
 
     @Test
+    fun financeStatementFormatsMatchWeb() {
+        // money(): Math.round lalu toLocaleString id-ID; negatif dalam kurung.
+        assertEquals("Rp 1.500", financeMoney(1500.0))
+        assertEquals("(Rp 2.500)", financeMoney(-2500.0))
+        assertEquals("Rp 3", financeMoney(2.5))
+        assertEquals("(Rp 2)", financeMoney(-2.5))
+        assertEquals("(Rp 0)", financeMoney(-0.4))
+        assertEquals("Rp 1.234.568", financeMoney(1234567.6))
+        // percent(): maksimal 1 desimal, koma desimal id-ID.
+        assertEquals("12%", financePercent(12.0))
+        assertEquals("12,3%", financePercent(12.34))
+        assertEquals("12,4%", financePercent(12.36))
+        assertEquals("-5,3%", financePercent(-5.25))
+        assertEquals("1.234,5%", financePercent(1234.5))
+    }
+
+    @Test
     fun numberInputsBehaveLikeJsNumber() {
         // Number(value) dari <input type="number">: kosong = 0, bukan angka = NaN (JSON.stringify -> null).
         assertEquals(0.0, jsNumber(""))

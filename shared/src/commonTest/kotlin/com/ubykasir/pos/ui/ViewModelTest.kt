@@ -31,6 +31,7 @@ import com.ubykasir.pos.ui.tables.tablePill
 import com.ubykasir.pos.ui.website.WebsiteViewModel
 import com.ubykasir.pos.ui.settings.SettingsViewModel
 import com.ubykasir.pos.ui.settings.StaffForm
+import com.ubykasir.pos.ui.finance.FinanceViewModel
 import com.ubykasir.pos.data.StaffDto
 import com.ubykasir.pos.ui.billing.BillingViewModel
 import com.ubykasir.pos.ui.billing.invoiceTone
@@ -590,6 +591,41 @@ class ViewModelTest {
         assertEquals("""{"pin":"4321"}""", body("/staff/s2/pin"))
         assertEquals(Toast("PIN staf diperbarui.", ToastTone.SUCCESS), shown.last())
         assertNull(vm.state.value.pinStaff)
+    }
+
+    @Test
+    fun financeQuerySendsAsOfOnlyWithBalanceFeature() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        var balance = false
+        route("GET /entitlements") { """{"features":{"bal":$balance}}""" }
+        route("GET /reports/financial") { """{"meta":{"from":"2026-12-01","to":"2026-12-22","notes":["n1"]},"income":{"netProfit":-1000}}""" }
+        fun lastQuery() = requests.last { it.url.encodedPath.endsWith("/reports/financial") }.url.parameters
+        val manager = StaffDto(id = "m1", role = "MANAGER", permissions = listOf("view_reports"))
+        val vm = FinanceViewModel(manager, api, invalidations, now) { kotlinx.datetime.LocalDate(2026, 12, 22) }
+        assertTrue(vm.canView)
+        assertFalse(FinanceViewModel(StaffDto(role = "CASHIER", permissions = listOf("view_reports")), api, invalidations, now).canView)
+        backgroundScope.launch { vm.entitlements.state.collect {} }
+        backgroundScope.launch { vm.report.state.collect {} }
+        runCurrent()
+        assertEquals("2026-12-01", lastQuery()["from"])
+        assertNull(lastQuery()["asOf"])
+        assertEquals(-1000.0, vm.report.value.data!!.income.netProfit)
+
+        vm.choosePeriod("lastMonth")
+        runCurrent()
+        assertEquals("2026-11-30", lastQuery()["to"])
+
+        balance = true
+        invalidations.invalidate("entitlements")
+        runCurrent()
+        vm.setTab("balance")
+        vm.setAsOf("2026-10-31")
+        runCurrent()
+        assertEquals("2026-10-31", lastQuery()["asOf"])
+        vm.setTab("income")
+        runCurrent()
+        assertEquals("2026-11-30", lastQuery()["asOf"])
     }
 
     @Test

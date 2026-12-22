@@ -32,6 +32,10 @@ class PosApi(private val client: ApiClient) {
         client.get("/reports/top-products" + buildQuery("limit" to 5, "from" to from, "to" to to))
     suspend fun businesses(): BusinessesRevenue = client.get("/dashboard/businesses")
 
+    // Finance (apps/web/app/app/finance).
+    suspend fun financialReport(query: String): FinancialReport = client.get("/reports/financial$query")
+    suspend fun ingredientCostAudit(): IngredientCostAudit = client.get("/reports/ingredient-cost-audit")
+
     // Pengaturan (apps/web/app/app/settings).
     suspend fun updateStore(body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/store", body)
     suspend fun saveHours(body: JsonArray): JsonElement = client.send(HttpMethod.Put, "/store/hours", body)

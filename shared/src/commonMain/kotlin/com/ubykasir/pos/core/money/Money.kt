@@ -157,3 +157,19 @@ fun receiptDifference(counted: Double?, expected: Double): String = when {
     counted - expected < 0 -> "(${receiptNumber(expected - counted)})"
     else -> receiptNumber(counted - expected)
 }
+
+/** `money()` Finance web: `Math.round`, ribuan id-ID, negatif dalam kurung "(Rp 1.234)". */
+fun financeMoney(value: Double): String {
+    val digits = abs(jsRound(value)).toLong().toString().reversed().chunked(3).joinToString(".").reversed()
+    return if (value < 0) "(Rp $digits)" else "Rp $digits"
+}
+
+/** `percent()` Finance web: toLocaleString id-ID maksimal 1 desimal (pembulatan menjauhi nol). */
+fun financePercent(value: Double): String {
+    // shortcut: pembulatan lewat x*10 (+1e-9), bukan desimal persis Intl; beda hanya pada x,x5 yang tak terwakili biner.
+    val tenths = kotlin.math.floor(abs(value) * 10 + 0.5 + 1e-9).toLong()
+    val whole = (tenths / 10).toString().reversed().chunked(3).joinToString(".").reversed()
+    val fraction = tenths % 10
+    val sign = if (value < 0 && tenths != 0L) "-" else ""
+    return "$sign$whole${if (fraction != 0L) ",$fraction" else ""}%"
+}

@@ -212,6 +212,7 @@ fun ShellScreen(slug: String, staff: StaffDto, onLogout: () -> Unit, onSwitchTen
                     "web" -> com.ubykasir.pos.ui.website.WebsiteScreen(koinViewModel<com.ubykasir.pos.ui.website.WebsiteViewModel>("web"), nav)
                     "bill" -> com.ubykasir.pos.ui.billing.BillingScreen(staff, koinViewModel<com.ubykasir.pos.ui.billing.BillingViewModel>("bill"))
                     "set" -> com.ubykasir.pos.ui.settings.SettingsScreen(koinViewModel<com.ubykasir.pos.ui.settings.SettingsViewModel>("set", staff))
+                    "fin" -> com.ubykasir.pos.ui.finance.FinanceScreen(koinViewModel<com.ubykasir.pos.ui.finance.FinanceViewModel>("fin", staff), nav)
                     "rep" -> com.ubykasir.pos.ui.reports.ReportsScreen(staff, koinViewModel<com.ubykasir.pos.ui.reports.ReportsViewModel>("rep", staff), nav)
                 }
               }

@@ -262,6 +262,116 @@ data class OrderSummaryDto(
 )
 
 @Serializable
+data class FinancialReport(
+    val meta: FinancialMeta = FinancialMeta(),
+    val income: IncomeStatement = IncomeStatement(),
+    val balance: BalanceSheet? = null,
+    val cashflow: CashFlow = CashFlow(),
+)
+
+@Serializable
+data class FinancialMeta(
+    val from: String = "",
+    val to: String = "",
+    val asOf: String = "",
+    val periodOngoing: Boolean = false,
+    val reconciliation: Reconciliation? = null,
+    val periodClosed: PeriodClosed? = null,
+    val notes: List<String> = emptyList(),
+)
+
+@Serializable
+data class Reconciliation(val id: String = "", val date: String = "", val difference: Double = 0.0)
+
+@Serializable
+data class PeriodClosed(val yearMonth: String = "", val closedAt: String = "")
+
+@Serializable
+data class Revenue(val beverages: Double = 0.0, val food: Double = 0.0, val otherIncome: Double = 0.0, val refundPriorPeriod: Double = 0.0, val total: Double = 0.0)
+
+@Serializable
+data class OperatingExpenses(val salaries: Double = 0.0, val rent: Double = 0.0, val utilities: Double = 0.0, val depreciation: Double = 0.0, val other: Double = 0.0, val total: Double = 0.0)
+
+@Serializable
+data class IncomeStatement(
+    val revenue: Revenue = Revenue(),
+    val cogs: Double = 0.0,
+    val grossProfit: Double = 0.0,
+    val expenses: OperatingExpenses = OperatingExpenses(),
+    val interestExpense: Double = 0.0,
+    val legacyManualDepreciationCount: Int = 0,
+    val zeroHppOrderCount: Int = 0,
+    val zeroHppRevenue: Double = 0.0,
+    val netProfit: Double = 0.0,
+    val grossMargin: Double = 0.0,
+    val netMargin: Double = 0.0,
+    val expenseDataAvailable: Boolean = false,
+)
+
+@Serializable
+data class CurrentAssets(val cash: Double = 0.0, val inventory: Double = 0.0, val total: Double = 0.0)
+
+@Serializable
+data class FixedAssets(val equipment: Double = 0.0, val accumulatedDepreciation: Double = 0.0, val netBookValue: Double = 0.0, val total: Double = 0.0)
+
+@Serializable
+data class Assets(val current: CurrentAssets = CurrentAssets(), val fixed: FixedAssets = FixedAssets(), val total: Double = 0.0)
+
+@Serializable
+data class Liabilities(
+    val tradePayable: Double = 0.0, val bankLoan: Double = 0.0, val shortTerm: Double? = null, val longTerm: Double = 0.0,
+    val unclassified: Double = 0.0, val interestPayable: Double = 0.0, val total: Double = 0.0,
+)
+
+@Serializable
+data class Equity(val ownerCapital: Double = 0.0, val retainedEarnings: Double = 0.0, val total: Double = 0.0)
+
+@Serializable
+data class BalanceSheet(
+    val asOf: String = "",
+    val assets: Assets = Assets(),
+    val liabilities: Liabilities = Liabilities(),
+    val equity: Equity = Equity(),
+    val totalLiabilitiesAndEquity: Double = 0.0,
+    val isBalanced: Boolean = true,
+    val difference: Double = 0.0,
+    val negativeCash: Boolean = false,
+    val depreciationWarning: Boolean = false,
+    val openingBalancePending: Boolean = false,
+)
+
+@Serializable
+data class Operating(
+    val receipts: Double = 0.0, val supplierPayments: Double = 0.0, val rawMaterials: Double = 0.0, val salaries: Double = 0.0,
+    val other: Double = 0.0, val interest: Double = 0.0, val total: Double = 0.0,
+)
+
+@Serializable
+data class Investing(val equipmentPurchase: Double = 0.0, val equipmentSale: Double = 0.0, val total: Double = 0.0)
+
+@Serializable
+data class Financing(val debtReceived: Double = 0.0, val debtPaid: Double = 0.0, val capitalContribution: Double = 0.0, val drawings: Double = 0.0, val total: Double = 0.0)
+
+@Serializable
+data class CashFlow(
+    val operating: Operating = Operating(),
+    val investing: Investing = Investing(),
+    val financing: Financing = Financing(),
+    val netChange: Double = 0.0,
+    val openingCash: Double? = null,
+    val closingCash: Double? = null,
+    val balanceSheetCash: Double? = null,
+    val isReconciled: Boolean? = null,
+    val supplierPaymentsAvailable: Boolean = false,
+)
+
+@Serializable
+data class CostMismatch(val name: String = "", val costDifference: Double = 0.0)
+
+@Serializable
+data class IngredientCostAudit(val costMismatches: List<CostMismatch> = emptyList())
+
+@Serializable
 data class BankAccount(val id: String = "", val bankName: String = "", val accountNumber: String = "", val accountHolderName: String = "")
 
 @Serializable

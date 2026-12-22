@@ -57,4 +57,15 @@ class FormatTest {
         // Math.round(1.5 detik) = 2
         assertEquals("0:02", formatCountdown("2026-12-21T00:00:01.500Z", now))
     }
+
+    @Test
+    fun financePeriodsAndDisplayDate() {
+        val today = kotlinx.datetime.LocalDate(2026, 12, 22)
+        assertEquals("2026-12-01" to "2026-12-22", financePeriodRange("thisMonth", today))
+        assertEquals("2026-11-01" to "2026-11-30", financePeriodRange("lastMonth", today))
+        assertEquals("2026-01-01" to "2026-12-22", financePeriodRange("thisYear", today))
+        assertEquals("2026-12-01" to "2026-12-31", financePeriodRange("lastMonth", kotlinx.datetime.LocalDate(2027, 1, 5)))
+        assertEquals("5 Des 2026", formatDisplayDate("2026-12-05"))
+        assertEquals("abc", formatDisplayDate("abc"))
+    }
 }

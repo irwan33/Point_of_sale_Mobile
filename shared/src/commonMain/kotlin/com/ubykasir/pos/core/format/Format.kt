@@ -2,6 +2,7 @@ package com.ubykasir.pos.core.format
 
 import com.ubykasir.pos.core.money.jsRound
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.ceil
@@ -103,4 +104,23 @@ fun formatCountdown(target: String?, now: Instant = Clock.System.now()): String 
     val remaining = max(0L, (Instant.parse(target) - now).inWholeMilliseconds)
     val seconds = jsRound(remaining / 1000.0).toLong()
     return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+}
+
+/** periodRange Finance web: bulan ini, bulan lalu, tahun ini (sampai hari ini). */
+fun financePeriodRange(period: String, today: kotlinx.datetime.LocalDate): Pair<String, String> {
+    val firstOfMonth = kotlinx.datetime.LocalDate(today.year, today.month, 1)
+    return when (period) {
+        "lastMonth" -> {
+            val start = firstOfMonth.minus(1, kotlinx.datetime.DateTimeUnit.MONTH)
+            start.toString() to firstOfMonth.minus(1, kotlinx.datetime.DateTimeUnit.DAY).toString()
+        }
+        "thisYear" -> kotlinx.datetime.LocalDate(today.year, 1, 1).toString() to today.toString()
+        else -> firstOfMonth.toString() to today.toString()
+    }
+}
+
+/** formatDisplayDate Finance web: "5 Des 2026"; tanggal tidak valid dikembalikan apa adanya. */
+fun formatDisplayDate(value: String): String {
+    val date = runCatching { kotlinx.datetime.LocalDate.parse(value) }.getOrNull() ?: return value
+    return "${date.day} ${SHORT_MONTHS[date.month.ordinal]} ${date.year}"
 }
