@@ -131,7 +131,7 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Bukti emulator API 35: splash menampilkan "Uby kasir" di tengah latar putih; ikon dock menampilkan logo lengkap.
 - Catatan: ikon bertema (monochrome) memakai bentuk alfa logo; belum dilihat. iOS menunggu proyek Xcode.
 
-## Tahap 3.3: Alur login email -> outlet -> staf -> PIN
+## Tahap 3.3: Alur login email -> outlet -> staf -> PIN (commit f0bdae7)
 - Keputusan pemilik (2026-12-22): login email+password -> kode verifikasi email -> pilih outlet (dilewati bila hanya 1) -> pilih staf -> PIN. Langkah "pilih staf" = semua staf aktif outlet (bukan hanya peran akun email), agar kasir dan dapur yang tanpa email tetap bisa masuk. Outlet disimpan di perangkat; keluar kembali ke daftar staf, "‹ Ganti outlet" kembali ke login email.
 - Layar "Masukkan kode toko" (StoreEntryViewModel/Screen) dan tautan "Pemilik atau manajer: masuk dengan email" di layar staf dihapus. `AccountLoginViewModel(setup = true)`: daftar usaha dari /auth/tenants dipakai sebagai daftar outlet; memilih outlet = `session.selectTenant(slug)` tanpa /auth/select-tenant. "Ganti usaha" dari dalam aplikasi tetap memakai alur web (usaha -> peran -> PIN akun).
 - Bug lama diperbaiki: logo di layar login email (Compose resource) tidak ikut ke APK sehingga layar itu crash (`MissingResourceException ... uby_kasir_light_bg.png`, tercatat juga 2026-12-21 19:20). Perbaikan: `androidResources { enable = true }` di shared/build.gradle.kts; APK kini berisi `assets/composeResources/.../uby_kasir_light_bg.png`.
