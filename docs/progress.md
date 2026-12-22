@@ -173,3 +173,9 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Penyimpangan (dibuka di Pengaturan web): unggah logo (pemilih + resize 128px), ekspor JSON, impor CSV produk/resep, kartu Akun saya (email + password) dan tambah usaha. Jam diketik HH:MM dan tanggal libur YYYY-MM-DD (web: input time/date), ditandai shortcut.
 - Tes: 60 lulus, 0 gagal (Format 7, ViewModel 20, AppModule 1, Query 3, Data 9, Money 12, Domain 3, EscPos 4, PrintService 1). Tes baru `settingsDraftsSendWebBodies` ditulis dulu dan gagal kompilasi.
 - Menunggu pemilik: perlu tidaknya pemilih berkas native (logo, CSV, bukti transfer) dan pemilih jam/tanggal native.
+
+## Tahap 4.6: Finance (laporan) native (commit 4d4a6c4)
+- Port apps/web/app/app/finance/page.tsx: akses hanya Pemilik/Manajer dengan view_reports, tab Laba Rugi/Neraca (bila fitur bal)/Arus Kas, pilihan periode (bulan ini, bulan lalu, tahun ini, kustom), posisi neraca, peringatan (biaya bahan tidak konsisten, periode ditutup/berjalan, kas negatif, penyusutan lama, saldo awal), tabel laporan dan catatan data. asOf hanya dikirim bila paket punya Neraca.
+- Format uang/persen laporan sama dengan web: `financeMoney` ("(Rp 2.500)" untuk negatif, Math.round), `financePercent` (1 desimal, koma), `financePeriodRange`, `formatDisplayDate` ("5 Des 2026").
+- Penyimpangan: ekspor Excel/PDF membuka Finance web (generator berkas belum ada di aplikasi); tanggal diketik YYYY-MM-DD. Subhalaman Finance (Beban, Pembelian, Utang, Modal & Prive, Kas Fisik, Aset Tetap, Audit Biaya, Tutup Periode) masih dibuka di peramban lewat tombolnya.
+- Tes: 63 lulus, 0 gagal (Format 8, ViewModel 21, AppModule 1, Query 3, Data 9, Money 13, Domain 3, EscPos 4, PrintService 1). Tes baru `financeStatementFormatsMatchWeb`, `financePeriodsAndDisplayDate` (gagal kompilasi lebih dulu) dan `financeQuerySendsAsOfOnlyWithBalanceFeature`.
