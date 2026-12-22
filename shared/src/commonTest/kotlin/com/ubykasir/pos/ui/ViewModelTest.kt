@@ -33,6 +33,8 @@ import com.ubykasir.pos.ui.settings.SettingsViewModel
 import com.ubykasir.pos.ui.settings.StaffForm
 import com.ubykasir.pos.ui.finance.FinanceViewModel
 import com.ubykasir.pos.ui.finance.ExpensesViewModel
+import com.ubykasir.pos.ui.finance.CashCountsViewModel
+import com.ubykasir.pos.ui.finance.CountActions
 import com.ubykasir.pos.data.StaffDto
 import com.ubykasir.pos.ui.billing.BillingViewModel
 import com.ubykasir.pos.ui.billing.invoiceTone
@@ -690,6 +692,50 @@ class ViewModelTest {
         runCurrent()
         assertEquals("""{"reason":"salah input"}""", (sent("/expenses/e2/void").body as TextContent).text)
         assertEquals(Toast("Beban di-void.", ToastTone.SUCCESS), shown.last())
+    }
+
+    @Test
+    fun cashCountsActionsFollowRolesAndSendWebBodies() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        fun body(path: String) = (requests.last { it.method != HttpMethod.Get && it.url.encodedPath.endsWith(path) }.body as TextContent).text
+        route("GET /cash-counts") {
+            """[{"id":"c1","date":"2026-12-20","sourceLabel":"Laci kasir","countedAmount":95000,"systemAmount":100000,"difference":-5000,"status":"DIFF"},
+                {"id":"c2","date":"2026-12-21","difference":-5000,"status":"DIFF","adjustmentExpenseId":"e9"},
+                {"id":"c3","date":"2026-12-22","difference":0,"status":"MATCH"}]"""
+        }
+        listOf("POST /cash-counts", "POST /cash-counts/c1/adjustment", "POST /cash-counts/c2/void-adjustment", "POST /cash-counts/c3/void").forEach { route(it) { "{}" } }
+        val owner = StaffDto(id = "o1", role = "OWNER", permissions = listOf("view_reports", "manage_cash_counts"))
+        val vm = CashCountsViewModel(owner, api, toasts, invalidations, now) { kotlinx.datetime.LocalDate(2026, 12, 22) }
+        backgroundScope.launch { vm.counts.state.collect {} }
+        runCurrent()
+        val (c1, c2, c3) = vm.counts.value.data!!
+        assertEquals(CountActions(adjust = true, voidAdjustment = false, void = true), vm.actions(c1))
+        assertEquals(CountActions(adjust = false, voidAdjustment = true, void = false), vm.actions(c2))
+        assertEquals(CountActions(adjust = false, voidAdjustment = false, void = true), vm.actions(c3))
+        val manager = CashCountsViewModel(StaffDto(role = "MANAGER", permissions = listOf("view_reports")), api, toasts, invalidations, now)
+        assertEquals(CountActions(adjust = false, voidAdjustment = false, void = false), manager.actions(c1))
+
+        vm.openCreate(true)
+        vm.setDraft(vm.state.value.draft.copy(countedAmount = "-1"))
+        vm.create()
+        runCurrent()
+        assertEquals(Toast("Nominal kas fisik tidak valid.", ToastTone.ERROR), shown.last())
+        vm.setDraft(vm.state.value.draft.copy(countedAmount = "150000", note = "tutup"))
+        vm.create()
+        runCurrent()
+        assertEquals("""{"date":"2026-12-22","source":"LACI_KASIR","countedAmount":150000.0,"note":"tutup"}""", body("/cash-counts"))
+        assertEquals(Toast("Kas fisik dicatat.", ToastTone.SUCCESS), shown.last())
+
+        vm.openAdjust(c1); vm.setNote("selisih laci"); vm.saveAdjust(); runCurrent()
+        assertEquals("""{"note":"selisih laci"}""", body("/c1/adjustment"))
+        assertEquals(Toast("Penyesuaian kas dicatat.", ToastTone.SUCCESS), shown.last())
+        vm.openVoid(c2, adjustment = true); vm.setNote("ab"); assertFalse(vm.canSaveNote())
+        vm.setNote("salah"); vm.saveVoid(); runCurrent()
+        assertEquals("""{"reason":"salah"}""", body("/c2/void-adjustment"))
+        assertEquals(Toast("Penyesuaian kas di-void.", ToastTone.SUCCESS), shown.last())
+        vm.openVoid(c3, adjustment = false); vm.setNote("dobel"); vm.saveVoid(); runCurrent()
+        assertEquals(Toast("Pencocokan kas di-void.", ToastTone.SUCCESS), shown.last())
     }
 
     @Test

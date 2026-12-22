@@ -35,6 +35,9 @@ class PosApi(private val client: ApiClient) {
     // Finance (apps/web/app/app/finance).
     suspend fun financialReport(query: String): FinancialReport = client.get("/reports/financial$query")
     suspend fun ingredientCostAudit(): IngredientCostAudit = client.get("/reports/ingredient-cost-audit")
+    suspend fun cashCounts(): List<CashCount> = client.get("/cash-counts")
+    suspend fun cashCountAction(id: String, action: String, body: JsonObject): JsonElement =
+        client.send(HttpMethod.Post, "/cash-counts/${id.encodeURLPathPart()}/$action", body)
     suspend fun expenses(query: String): ExpenseListResponse = client.get("/expenses$query")
     suspend fun createExpense(body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/expenses", body)
     suspend fun voidExpense(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/expenses/${id.encodeURLPathPart()}/void", body)

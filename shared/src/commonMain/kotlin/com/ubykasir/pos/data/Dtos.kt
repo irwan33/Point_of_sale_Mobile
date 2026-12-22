@@ -647,6 +647,21 @@ data class Expense(
 )
 
 @Serializable
+data class CashCount(
+    val id: String = "",
+    val date: String = "",
+    val sourceLabel: String = "",
+    val countedAmount: Double = 0.0,
+    val systemAmount: Double = 0.0,
+    val difference: Double = 0.0,
+    val status: String = "",
+    val note: String = "",
+    val adjustmentExpenseId: String? = null,
+    val adjustmentOtherIncomeId: String? = null,
+    val voidedAt: String? = null,
+)
+
+@Serializable
 data class ExpenseTotal(val category: String = "", val count: Int = 0, val amount: Double = 0.0)
 
 // Laporan (apps/web/lib/types.ts: DailyClosing, ReportSummary, dst.).
