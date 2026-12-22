@@ -146,3 +146,10 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Angka input mengikuti `Number()` JS: `jsNumber` (kosong = 0, bukan angka = NaN), `jsonNumber` (NaN dikirim null), `jsNumberOrZero` (`|| 0`). Body dibangun dengan buildJsonObject agar null eksplisit (batas biaya kosong) tetap terkirim.
 - Tes: 55 lulus, 0 gagal (Format 7, ViewModel 15, AppModule 1, Query 3, Data 9, Money 12, Domain 3, EscPos 4, PrintService 1). Tes baru `numberInputsBehaveLikeJsNumber` dan `inventoryFormsSendWebBodiesAndInvalidate` ditulis dulu dan gagal kompilasi.
 - Belum dilihat di emulator: aplikasi di emulator dicopot di luar sesi (14:37:30) sehingga butuh login email pemilik; tidak ada kredensial.
+
+## Tahap 4.2: Produk & HPP native (commit 48ccaf2)
+- Port apps/web/app/app/products/page.tsx: tabel/kartu produk aktif, kolom mengikuti paket (QTY dan HPP manual untuk paket tanpa Inventori; HPP bahan, margin, kapasitas, pembatas bila fitur hpp), sakelar publikasi POS/QR/Web (QR/Web hanya bila fiturnya ada), modal Kategori baru, Produk baru, Edit (HPP manual), Hapus, Resep (tidak dilacak stok, baris bahan + qty).
+- FeatureNotice dipindah dari PosScreen ke komponen bersama dengan nama fitur dari FEATURE_CATALOG (Domain.FEATURE_LABELS); Form helper (NumberInput, TextInput, TwoColumns, ModalActions) dipakai Inventori dan Produk.
+- ProductDto: recipe kini bertipe (ingredientId, quantity), ditambah hpp, marginPercent, limitingIngredient.
+- Tes: 56 lulus, 0 gagal (Format 7, ViewModel 16, AppModule 1, Query 3, Data 9, Money 12, Domain 3, EscPos 4, PrintService 1). Tes baru `productFormsSendWebBodies` (kanal, kategori, produk baru berresep vs HPP manual, validQty, resep membuang baris kosong/qty 0, hapus, edit costPrice null) ditulis dulu dan gagal kompilasi.
+- Belum dilihat di emulator (butuh login email pemilik).
