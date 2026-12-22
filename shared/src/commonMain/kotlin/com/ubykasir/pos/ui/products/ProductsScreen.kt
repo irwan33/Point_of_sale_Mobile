@@ -132,7 +132,7 @@ private fun ProductTable(vm: ProductsViewModel, products: List<ProductDto>, hpp:
         add("status" to ("Status" to false))
         add("aksi" to ("" to true))
     }
-    val weights = columns.map { (key) -> when { key == "produk" -> 1.8f; key == "aksi" -> 2f; key.startsWith("ch:") -> 0.7f; key == "status" -> 1.3f; else -> 1f } }
+    val weights = columns.map { (key) -> when { key == "produk" -> 1.8f; key == "aksi" -> 1.6f; key.startsWith("ch:") -> 0.7f; key == "status" -> 1.8f; else -> 1f } }
     DataTable(columns.map { it.second }, weights, products.size) { row, column ->
         val p = products[row]
         when (val key = columns[column].first) {

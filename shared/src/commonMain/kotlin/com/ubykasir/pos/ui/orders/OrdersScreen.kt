@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -177,7 +178,7 @@ fun OrdersScreen(staff: StaffDto, vm: OrdersViewModel, nav: ShellNav, openOrderN
 @Composable
 private fun FilterSelect(value: String, onChange: (String) -> Unit, all: String, values: List<String>, labels: Map<String, String>, label: String) {
     Box(Modifier.clip(CircleShape).background(Lv.soft)) {
-        SelectField(value, onChange, listOf("" to all) + values.map { it to (labels[it] ?: it) }, Modifier.widthIn(min = 150.dp), height = 40.dp, label = label)
+        SelectField(value, onChange, listOf("" to all) + values.map { it to (labels[it] ?: it) }, Modifier.widthIn(min = 150.dp).width(IntrinsicSize.Max), height = 40.dp, label = label) // lebar isi, seperti <select> web
     }
 }
 

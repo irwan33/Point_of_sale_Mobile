@@ -26,13 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
@@ -95,10 +89,6 @@ import com.ubykasir.pos.ui.shell.ShellNav
 import com.ubykasir.pos.ui.theme.Lv
 import com.ubykasir.pos.ui.theme.fs
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
 import com.ubykasir.pos.ui.shell.mainPadding
 import com.ubykasir.pos.print.PrinterRow
 import com.ubykasir.pos.print.closingLines
@@ -139,27 +129,15 @@ internal fun Pill(text: String, icon: String?, dark: Boolean = false, enabled: B
 /** "2026-12-21" ditampilkan seperti input tanggal peramban berlokal Indonesia. */
 private fun displayDate(date: String) = date.split("-").takeIf { it.size == 3 }?.let { (y, m, d) -> "$d/$m/$y" } ?: date
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Pemilih tanggal bawaan sistem (Android DatePickerDialog / iOS UIDatePicker); dibuka sekali lalu state `picking` dilepas. */
 @Composable
 private fun DatePickerPopup(value: String, max: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    fun millis(date: String) = LocalDate.parse(date).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
-    val maxMillis = max?.let(::millis)
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = value.takeIf { it.isNotEmpty() }?.let(::millis),
-        selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long) = maxMillis == null || utcTimeMillis <= maxMillis
-        },
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton({
-                state.selectedDateMillis?.let { onPick(Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date.toString()) }
-                onDismiss()
-            }) { Text("Pilih") }
-        },
-        dismissButton = { TextButton(onDismiss) { Text("Batal") } },
-    ) { DatePicker(state) }
+    val picker = com.ubykasir.pos.ui.components.rememberNativePicker()
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val initial = com.ubykasir.pos.core.format.parsePickerDate(value) ?: com.ubykasir.pos.ui.components.todayLocal()
+        picker.pickDate(initial, max?.let(LocalDate::parse)) { onPick(it.toString()) }
+        onDismiss()
+    }
 }
 
 /** Halaman Laporan (apps/web/app/app/reports/page.tsx). */
@@ -281,9 +259,10 @@ fun ReportsScreen(staff: StaffDto, vm: ReportsViewModel, nav: ShellNav) {
 private fun SummaryCards(data: DailyClosing, isToday: Boolean, columns: Int) {
     val cards: List<@Composable (Modifier) -> Unit> = listOf<@Composable (Modifier) -> Unit>({ m ->
         Column(m.clip(RoundedCornerShape(22.dp)).background(Lv.action).padding(20.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                T("Total Penjualan", 14, Color.White, FontWeight.SemiBold)
-                T("${data.transactions} transaksi", 11, Lv.ink, FontWeight.SemiBold, Modifier.clip(CircleShape).background(Mint).padding(horizontal = 12.dp, vertical = 4.dp))
+            // FlowRow: kartu sempit (4 kolom tablet) memindahkan label transaksi ke baris bawah, bukan memecahnya.
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                T("Total Penjualan", 14, Color.White, FontWeight.SemiBold, modifier = Modifier.padding(end = 8.dp))
+                T("${data.transactions} transaksi", 11, Lv.ink, FontWeight.SemiBold, Modifier.clip(CircleShape).background(Mint).padding(horizontal = 12.dp, vertical = 4.dp), maxLines = 1)
             }
             T(formatIDR(data.totalAmount), 26, Color.White, FontWeight.Bold, Modifier.padding(top = 16.dp))
             T("${jsNumberString(data.items)} item terjual ${if (isToday) "hari ini" else ""}", 12, Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(top = 4.dp))
