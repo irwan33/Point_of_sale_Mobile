@@ -153,3 +153,9 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - ProductDto: recipe kini bertipe (ingredientId, quantity), ditambah hpp, marginPercent, limitingIngredient.
 - Tes: 56 lulus, 0 gagal (Format 7, ViewModel 16, AppModule 1, Query 3, Data 9, Money 12, Domain 3, EscPos 4, PrintService 1). Tes baru `productFormsSendWebBodies` (kanal, kategori, produk baru berresep vs HPP manual, validQty, resep membuang baris kosong/qty 0, hapus, edit costPrice null) ditulis dulu dan gagal kompilasi.
 - Belum dilihat di emulator (butuh login email pemilik).
+
+## Tahap 4.3: Meja & QR native (commit 0e6ab18)
+- Port apps/web/app/app/tables/page.tsx: filter area, ringkasan terisi/kosong/nonaktif, kartu meja (label status perhatian dari API, permintaan + Layani, Kelola QR, Pesanan atau tombol aktif/nonaktif), modal Meja baru, QR (gambar data URL lewat coil, Ganti QR, Pratinjau menu, aktif/nonaktif), Pesanan meja (Lunasi, Tutup sesi), lembar QR semua meja. Grid 1/2/3/4 kolom pada <640/640/1024/1180dp.
+- Penyimpangan: "Buka" pada pesanan meja membuka tab Pesanan dengan pesanan terpilih (web: modal detail); "Cetak" di lembar QR membuka halaman Meja web di peramban karena aplikasi tidak punya window.print.
+- Tes: 57 lulus, 0 gagal (Format 7, ViewModel 17, AppModule 1, Query 3, Data 9, Money 12, Domain 3, EscPos 4, PrintService 1). Tes baru `tablesActionsMatchWeb` (hitungan, label status, detail, filter area, tambah, toggle, ganti QR, layani dengan body {}, lunasi, tutup sesi) ditulis dulu dan gagal kompilasi.
+- Belum dilihat di emulator (butuh login email pemilik).
