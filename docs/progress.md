@@ -138,3 +138,11 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Tes: 53 lulus, 0 gagal (Format 7, ViewModel 14, AppModule 1, Query 3, Data 9, Money 11, Domain 3, EscPos 4, PrintService 1). Tes baru `deviceSetupPicksOutletAfterEmailCodeThenStaffPinLogin` (2 outlet menunggu pilihan, 1 outlet otomatis, tanpa /auth/select-tenant) ditulis dulu dan gagal kompilasi; tes kode toko dihapus bersama fiturnya.
 - Bukti emulator: daftar staf menampilkan "‹ Ganti outlet"; ketuk -> layar Masuk dengan langkah Akun › Outlet › Staf › PIN dan logo Uby Kasir (sebelumnya crash).
 - Belum diuji di perangkat: email sungguhan, kode verifikasi, dan pilih outlet (butuh akun pemilik; tidak ada kredensial).
+
+## Tahap 4.1: Inventori native (commit ccbb3f8)
+- Permintaan pemilik (2026-12-22): migrasi Inventori, Produk & HPP, Meja & QR, Website, Tagihan, Finance, Pengaturan ke aplikasi (tablet dan HP). Dikerjakan per modul, satu commit per modul; Inventori pertama.
+- Port apps/web/app/app/inventory/page.tsx: KPI (total, rendah, habis, reservasi), tab Bahan baku/Riwayat stok (filter jenis dan bahan), modal Stok masuk, Penyesuaian, Waste, Batas biaya, Bahan baru; body dan toast sama dengan web, invalidasi ingredients/stock-movements/products/dashboard.
+- Tablet (>= 640dp): tabel seperti web (komponen baru `DataTable`). HP: kartu per bahan/mutasi (web memakai tabel gulir horizontal).
+- Angka input mengikuti `Number()` JS: `jsNumber` (kosong = 0, bukan angka = NaN), `jsonNumber` (NaN dikirim null), `jsNumberOrZero` (`|| 0`). Body dibangun dengan buildJsonObject agar null eksplisit (batas biaya kosong) tetap terkirim.
+- Tes: 55 lulus, 0 gagal (Format 7, ViewModel 15, AppModule 1, Query 3, Data 9, Money 12, Domain 3, EscPos 4, PrintService 1). Tes baru `numberInputsBehaveLikeJsNumber` dan `inventoryFormsSendWebBodiesAndInvalidate` ditulis dulu dan gagal kompilasi.
+- Belum dilihat di emulator: aplikasi di emulator dicopot di luar sesi (14:37:30) sehingga butuh login email pemilik; tidak ada kredensial.
