@@ -273,7 +273,7 @@ private fun ColumnScope.PhoneLayout(vm: PosViewModel, staff: StaffDto) {
             }
         }
     }
-    val totals = vm.totals()
+    val totals = vm.totals(state)
     Row(
         Modifier.padding(top = 8.dp).fillMaxWidth().liftShadow(CircleShape).clip(CircleShape).background(Lv.actionGradient)
             .clickable(role = Role.Button) { vm.setOrderOpen(true) }.padding(horizontal = 20.dp, vertical = 14.dp),
@@ -352,7 +352,7 @@ private fun CheckoutButton(vm: PosViewModel, label: String, size: Int, padding: 
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
     ) {
         T(label, size, Color.White, FontWeight.SemiBold)
-        Mono(formatIDR(vm.totals().total), size, Color.White, FontWeight.SemiBold)
+        Mono(formatIDR(vm.totals(state).total), size, Color.White, FontWeight.SemiBold)
     }
 }
 
@@ -593,7 +593,7 @@ private fun PaymentModal(vm: PosViewModel, addTo: String?) {
     val state by vm.state.collectAsState()
     val storeState by vm.store.state.collectAsState()
     val settings = storeState.data?.settings
-    val totals = vm.totals()
+    val totals = vm.totals(state)
     val methods = vm.availablePaymentMethods()
     BoxWithConstraints {
         val phone = maxWidth < 768.dp

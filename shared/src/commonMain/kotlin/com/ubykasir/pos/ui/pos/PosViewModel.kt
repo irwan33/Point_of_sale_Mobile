@@ -212,8 +212,8 @@ class PosViewModel(
         }
     }
 
-    fun totals(): OrderTotals {
-        val s = _state.value
+    /** Layar mengoper state yang sudah di-collect agar total ikut digambar ulang saat keranjang/fee berubah. */
+    fun totals(s: PosState = _state.value): OrderTotals {
         val settings = store.value.data?.settings
         return computeOrderTotals(
             OrderTotalsInput(
@@ -461,7 +461,7 @@ class PosViewModel(
 
     /** Pesanan versi perangkat untuk struk/tiket offline; total memakai perhitungan yang sama dengan server. */
     fun localOrder(s: PosState = _state.value): OrderDto {
-        val totals = totals()
+        val totals = totals(s)
         val method = if (s.paymentMethod == "UNPAID") null else s.paymentMethod
         val paid = if (method == null) "UNPAID" else "PAID"
         return OrderDto(
