@@ -58,5 +58,6 @@ fun appModule(platform: PlatformDeps) = module {
     factory { (staff: StaffDto) -> com.ubykasir.pos.ui.finance.ExpensesViewModel(staff, get(), get(), get()) }
     factory { (staff: StaffDto) -> com.ubykasir.pos.ui.finance.CashCountsViewModel(staff, get(), get(), get()) }
     factory { (staff: StaffDto) -> com.ubykasir.pos.ui.finance.PeriodCloseViewModel(staff, get(), get(), get()) }
+    factory { (staff: StaffDto) -> com.ubykasir.pos.ui.finance.CostAuditViewModel(staff, get(), get()) }
     factory { (staff: StaffDto) -> com.ubykasir.pos.ui.reports.ReportsViewModel(staff, get(), get(), get()) }
 }

@@ -366,10 +366,70 @@ data class CashFlow(
 )
 
 @Serializable
-data class CostMismatch(val name: String = "", val costDifference: Double = 0.0)
+data class AuditMovement(
+    val id: String = "",
+    val date: String = "",
+    val typeLabel: String = "",
+    val quantity: Double = 0.0,
+    val unit: String = "",
+    val unitCost: Double? = null,
+    val value: Double? = null,
+    val runningAverage: Double = 0.0,
+    val inputUnit: String? = null,
+    val inputQuantity: Double? = null,
+    val inputUnitCost: Double? = null,
+    val inputLineTotal: Double? = null,
+)
+
+/** IngredientCostAuditItem web; juga dipakai untuk costMismatches dan ingredientsWithoutCostBounds. */
+@Serializable
+data class CostMismatch(
+    val id: String = "",
+    val name: String = "",
+    val baseUnit: String = "",
+    val currentCost: Double = 0.0,
+    val currentStock: Double = 0.0,
+    val minCostPerBaseUnit: Double? = null,
+    val maxCostPerBaseUnit: Double? = null,
+    val replayedCost: Double = 0.0,
+    val costDifference: Double = 0.0,
+    val movements: List<AuditMovement> = emptyList(),
+)
 
 @Serializable
-data class IngredientCostAudit(val costMismatches: List<CostMismatch> = emptyList())
+data class AuditProduct(val id: String = "", val name: String = "", val orderCount: Int = 0, val affectedRevenue: Double = 0.0)
+
+@Serializable
+data class AuditOrder(val id: String = "", val orderNo: String = "", val total: Double = 0.0)
+
+@Serializable
+data class IngredientCostAudit(
+    val ingredients: List<CostMismatch> = emptyList(),
+    val anomalies: List<JsonElement> = emptyList(),
+    val ingredientsWithoutCostBounds: List<CostMismatch> = emptyList(),
+    val purchaseSpikes: List<JsonElement> = emptyList(),
+    val costMismatches: List<CostMismatch> = emptyList(),
+    val productsWithoutRecipe: List<AuditProduct> = emptyList(),
+    val productsWithUntrackedRecipe: List<AuditProduct> = emptyList(),
+    val zeroHppOrders: List<AuditOrder> = emptyList(),
+)
+
+@Serializable
+data class BackfillOrder(val orderId: String = "", val orderNo: String = "", val confirmedAt: String? = null, val oldHpp: Double = 0.0, val newHpp: Double = 0.0, val difference: Double = 0.0)
+
+@Serializable
+data class BackfillSummary(
+    val orderCount: Int = 0,
+    val oldHpp: Double = 0.0,
+    val newHpp: Double = 0.0,
+    val difference: Double = 0.0,
+    val grossProfitImpact: Double = 0.0,
+    val inventoryImpact: Double = 0.0,
+    val note: String = "",
+)
+
+@Serializable
+data class HppBackfill(val orders: List<BackfillOrder> = emptyList(), val summary: BackfillSummary = BackfillSummary())
 
 @Serializable
 data class BankAccount(val id: String = "", val bankName: String = "", val accountNumber: String = "", val accountHolderName: String = "")

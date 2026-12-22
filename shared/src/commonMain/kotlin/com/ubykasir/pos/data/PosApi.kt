@@ -35,6 +35,7 @@ class PosApi(private val client: ApiClient) {
     // Finance (apps/web/app/app/finance).
     suspend fun financialReport(query: String): FinancialReport = client.get("/reports/financial$query")
     suspend fun ingredientCostAudit(): IngredientCostAudit = client.get("/reports/ingredient-cost-audit")
+    suspend fun hppBackfillDryRun(): HppBackfill = client.get("/reports/hpp-backfill/dry-run")
     suspend fun periodCloses(): List<PeriodClose> = client.get("/period-closes")
     suspend fun closePeriod(body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/period-closes", body)
     suspend fun reopenPeriod(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/period-closes/${id.encodeURLPathPart()}/reopen", body)

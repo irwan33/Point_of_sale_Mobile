@@ -36,6 +36,10 @@ import com.ubykasir.pos.ui.finance.ExpensesViewModel
 import com.ubykasir.pos.ui.finance.CashCountsViewModel
 import com.ubykasir.pos.ui.finance.CountActions
 import com.ubykasir.pos.ui.finance.PeriodCloseViewModel
+import com.ubykasir.pos.ui.finance.CostAuditViewModel
+import com.ubykasir.pos.ui.finance.auditSummary
+import com.ubykasir.pos.ui.finance.auditInputLine
+import com.ubykasir.pos.ui.finance.auditIngredientLine
 import com.ubykasir.pos.data.StaffDto
 import com.ubykasir.pos.ui.billing.BillingViewModel
 import com.ubykasir.pos.ui.billing.invoiceTone
@@ -772,6 +776,33 @@ class ViewModelTest {
         assertEquals("""{"reason":"koreksi","pin":"1234"}""", body("/p1/reopen"))
         assertEquals(Toast("Periode dibuka kembali.", ToastTone.SUCCESS), shown.last())
         assertEquals(null, vm.state.value.reopenTarget)
+    }
+
+    @Test
+    fun costAuditSelectsFirstIngredientAndFormatsLikeWeb() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /reports/ingredient-cost-audit") {
+            """{"ingredients":[{"id":"i1","name":"Susu","baseUnit":"ml","currentCost":20.5,"currentStock":1500,
+                  "movements":[{"id":"m1","quantity":1000,"unit":"ml","runningAverage":20.5,"inputUnit":"L","inputQuantity":1,"inputUnitCost":20500,"inputLineTotal":20500},
+                               {"id":"m2","quantity":-0.5,"unit":"ml","runningAverage":20.5}]},
+                 {"id":"i2","name":"Kopi","baseUnit":"g","minCostPerBaseUnit":100}],
+               "anomalies":[{"id":"i2"}],"ingredientsWithoutCostBounds":[],"purchaseSpikes":[{"ingredientId":"i2"}]}"""
+        }
+        route("GET /reports/hpp-backfill/dry-run") { """{"orders":[],"summary":{"orderCount":0,"note":"Dry-run."}}""" }
+        val vm = CostAuditViewModel(StaffDto(role = "MANAGER", permissions = listOf("view_reports")), api, invalidations, now)
+        backgroundScope.launch { vm.audit.state.collect {} }
+        backgroundScope.launch { vm.backfill.state.collect {} }
+        runCurrent()
+        val audit = vm.audit.value.data!!
+        assertEquals("Susu", vm.selected()?.name)
+        assertEquals("1 bahan dengan spike harga atau biaya di luar batas · 0 bahan belum punya batas min/max · 1 spike pembelian.", auditSummary(audit))
+        assertEquals("1 L @ Rp 20.500 = Rp 20.500", auditInputLine(audit.ingredients[0].movements[0]))
+        assertEquals("-", auditInputLine(audit.ingredients[0].movements[1]))
+        assertEquals("Biaya sekarang Rp 21/ml · stok 1500 ml · batas - s/d -", auditIngredientLine(audit.ingredients[0]))
+        vm.select("i2")
+        assertEquals("Biaya sekarang Rp 0/g · stok 0 g · batas Rp 100 s/d -", auditIngredientLine(vm.selected()!!))
+        assertEquals("Dry-run.", vm.backfill.value.data!!.summary.note)
     }
 
     @Test
