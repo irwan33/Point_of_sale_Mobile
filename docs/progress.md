@@ -286,3 +286,10 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Bukti emulator HP: login PIN Pemilik, buka Kasir online, mode pesawat, aplikasi dihentikan dan dibuka lagi: langsung masuk Kasir, 13 menu dan gambar tampil, banner "Offline · memakai data terakhir". Tidak ada pesanan dibuat (sinkron akan menulis transaksi nyata di produksi).
 - Batasan: sinkron hanya selama proses aplikasi hidup (termasuk latar belakang), tidak setelah dihentikan paksa sampai dibuka lagi; tambah item ke open order, ubah status, dan halaman selain Kasir tetap butuh koneksi; menu tab saat offline hanya yang tidak butuh data paket; Hapus pada pesanan gagal menghilangkan catatan penjualan itu dari perangkat.
 - Menunggu pemilik: deploy server sebelum APK ini dipakai (server lama menolak field `offlineAt`? tidak: Zod membuang field tak dikenal, tetapi cek stok/meja tetap berlaku sehingga pesanan offline bisa gagal sinkron); uji pesanan offline sungguhan.
+
+## Tahap 4.15 (lanjutan): Verifikasi tablet (commit 88b8926)
+- Atas izin pemilik, APK dipasang di emulator tablet (sedang di usaha anf; jendela QR Meja 01 ikut tertutup). Dialog izin notifikasi muncul dan diizinkan.
+- Form "Produk baru" di tablet: "Gambar (opsional)" + "Pilih gambar" rapi di modal 384 dp; mengetuknya membuka PhotoPickerActivity; ditutup dengan Back dan Batal.
+- Temuan: saat offline header shell menampilkan fallback "Kopi Sore" (sama dengan web `store?.name ?? 'Kopi Sore'`) dan semua tab termasuk Inventory, karena query store/entitlements di ShellViewModel belum lewat cache. Diperbaiki memakai `OfflineStore.cached` dengan kunci yang sama dengan Kasir. Tes baru `shellOfflineKeepsStoreNameAndPlanTabs`.
+- Bukti tablet setelah perbaikan (mode pesawat, aplikasi dibuka ulang): header "anf · Tutup · Basic · Trial 7 hari", tanpa tab Inventory, banner "Offline · memakai data terakhir", katalog "Packet nasi Ayam" dan panel Order detail berdampingan. Mode pesawat dimatikan lagi. Tidak ada data yang dibuat.
+- Tes: 83 lulus, 0 gagal (ViewModel 37). APK yang sama dipasang juga di emulator HP.
