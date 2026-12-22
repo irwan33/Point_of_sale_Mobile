@@ -193,7 +193,7 @@ class ProductsViewModel(
     fun setEditForm(form: ProductForm) = _state.update { it.copy(editForm = form) }
     fun canEdit(): Boolean = _state.value.run {
         !saving && !imageUploading && editForm.name.isNotEmpty() && editForm.categoryId.isNotEmpty() && jsNumber(editForm.price) > 0 &&
-            !(editForm.costPrice.isNotEmpty() && !(jsNumber(editForm.costPrice) >= 0)) && validQty(editForm.stockQty)
+            (!manualHpp() || (!(editForm.costPrice.isNotEmpty() && !(jsNumber(editForm.costPrice) >= 0)) && validQty(editForm.stockQty)))
     }
     fun saveEdit() {
         if (!canEdit()) return
@@ -206,10 +206,13 @@ class ProductsViewModel(
                 put("categoryId", state.editForm.categoryId)
                 put("price", jsonNumber(state.editForm.price))
                 put("imageUrl", state.editForm.imageUrl)
-                put("costPrice", if (state.editForm.costPrice.isEmpty()) null else jsonNumber(state.editForm.costPrice))
-                put("stockQty", jsonNumber(state.editForm.stockQty))
+                // Paket Inventory: HPP dari resep dan stok dari bahan, jadi HPP manual dan QTY tidak dikirim.
+                if (manualHpp()) {
+                    put("costPrice", if (state.editForm.costPrice.isEmpty()) null else jsonNumber(state.editForm.costPrice))
+                    put("stockQty", jsonNumber(state.editForm.stockQty))
+                }
             })
-            toasts.show("Produk disimpan. HPP pesanan lama tidak berubah.", ToastTone.SUCCESS)
+            toasts.show(if (manualHpp()) "Produk disimpan. HPP pesanan lama tidak berubah." else "Produk disimpan.", ToastTone.SUCCESS)
             _state.update { it.copy(editProduct = null) }
             invalidateProducts()
         }
