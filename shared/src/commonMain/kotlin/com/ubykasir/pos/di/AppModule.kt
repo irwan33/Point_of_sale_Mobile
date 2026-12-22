@@ -2,6 +2,7 @@ package com.ubykasir.pos.di
 
 import com.ubykasir.pos.data.AccountAuth
 import com.ubykasir.pos.data.ApiClient
+import com.ubykasir.pos.data.OfflineStore
 import com.ubykasir.pos.data.PosApi
 import com.ubykasir.pos.data.SecureStore
 import com.ubykasir.pos.data.Session
@@ -38,13 +39,19 @@ fun appModule(platform: PlatformDeps) = module {
     single { AccountAuth(platform.engine, get()) }
     single { Toasts() }
     single { Invalidations() }
+    single {
+        OfflineStore(
+            get(), get(), get(), get(), get(),
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default),
+        ).also { it.start() }
+    }
 
-    factory { AppViewModel(get(), get()) }
+    factory { AppViewModel(get(), get(), get()) }
     factory { (slug: String) -> PinLoginViewModel(slug, get(), get()) }
     factory { (setup: Boolean) -> AccountLoginViewModel(get(), get(), setup) }
-    factory { (staff: StaffDto) -> ShellViewModel(staff, get(), get(), get(), toasts = get()) }
+    factory { (staff: StaffDto) -> ShellViewModel(staff, get(), get(), get(), toasts = get(), offline = get()) }
     factory { (staff: StaffDto) -> HomeViewModel(staff, get(), get(), get(), get()) }
-    factory { (addTo: String?) -> PosViewModel(addTo, get(), get(), get(), printer = get()) }
+    factory { (addTo: String?) -> PosViewModel(addTo, get(), get(), get(), printer = get(), offline = get()) }
     factory { OrdersViewModel(get(), get()) }
     factory { (orderNo: String) -> OrderDetailViewModel(orderNo, get(), get(), get()) }
     factory { KdsViewModel(get(), get(), get()) }

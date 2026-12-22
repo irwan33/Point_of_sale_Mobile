@@ -2,6 +2,8 @@ package com.ubykasir.pos.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ubykasir.pos.data.ApiException
+import com.ubykasir.pos.data.OfflineStore
 import com.ubykasir.pos.data.PosApi
 import com.ubykasir.pos.data.Session
 import com.ubykasir.pos.data.StaffDto
@@ -21,7 +23,7 @@ sealed interface AuthState {
 }
 
 /** AuthProvider di web: muat staf dari /auth/me saat dibuka; gagal apa pun berarti token dihapus (sama dengan web). */
-class AppViewModel(private val api: PosApi, private val session: Session) : ViewModel() {
+class AppViewModel(private val api: PosApi, private val session: Session, private val offline: OfflineStore? = null) : ViewModel() {
     private val _state = MutableStateFlow<AuthState>(AuthState.Loading)
     val state: StateFlow<AuthState> = _state
 
@@ -38,9 +40,10 @@ class AppViewModel(private val api: PosApi, private val session: Session) : View
             slug == null -> AuthState.NeedsStore
             session.token.value == null -> AuthState.SignedOut(slug)
             else -> try {
-                AuthState.SignedIn(slug, api.me())
-            } catch (_: Exception) {
-                session.signOut()
+                AuthState.SignedIn(slug, offline?.cached("me", StaffDto.serializer()) { api.me() } ?: api.me())
+            } catch (error: Exception) {
+                // Jaringan putus tanpa data staf tersimpan: sesi dipertahankan agar terbuka lagi saat online.
+                if (!(error is ApiException && error.status == 0)) session.signOut()
                 AuthState.SignedOut(slug)
             }
         }
@@ -57,6 +60,8 @@ class AppViewModel(private val api: PosApi, private val session: Session) : View
     fun onSignedIn(staff: StaffDto) {
         val slug = session.tenantSlug.value ?: return
         _state.value = AuthState.SignedIn(slug, staff)
+        // Agar aplikasi bisa dibuka lagi tanpa internet dengan staf yang sama.
+        viewModelScope.launch { offline?.save("me", StaffDto.serializer(), staff) }
     }
 
     /** Setelah login akun (handoff), token sudah tersimpan; ambil staf dari /auth/me seperti saat halaman dimuat. */

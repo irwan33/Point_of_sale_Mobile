@@ -183,6 +183,26 @@ class ViewModelTest {
     }
 
     @Test
+    fun appStartOfflineKeepsSessionAndUsesLastStaff() = runTest {
+        setup()
+        session.signIn("kopisore", "jwt-1")
+        val offline = com.ubykasir.pos.data.OfflineStore(MemoryPreferences(), session, api, toasts, invalidations, backgroundScope)
+        val down: () -> Pair<HttpStatusCode, String> = { throw IllegalStateException("tidak ada koneksi") }
+
+        // Belum pernah online di perangkat ini: tidak bisa masuk, tetapi token tidak dihapus.
+        routes["GET /auth/me"] = down
+        assertEquals(AuthState.SignedOut("kopisore"), AppViewModel(api, session, offline).also { advanceUntilIdle() }.state.value)
+        assertEquals("jwt-1", secure.values["pos.token"])
+
+        // Login PIN (tanpa /auth/me) juga menyimpan staf untuk dibuka offline.
+        AppViewModel(api, session, offline).also { advanceUntilIdle() }.onSignedIn(com.ubykasir.pos.data.StaffDto(id = "st1", name = "Rina", role = "CASHIER"))
+        advanceUntilIdle()
+        val offlineStart = AppViewModel(api, session, offline).also { advanceUntilIdle() }.state.value
+        assertIs<AuthState.SignedIn>(offlineStart)
+        assertEquals("Rina", offlineStart.staff.name)
+    }
+
+    @Test
     fun logoutSendsTokenAndClearsSession() = runTest {
         setup()
         session.signIn("kopisore", "jwt-1")
@@ -1256,7 +1276,7 @@ class ViewModelTest {
         vm.openPayment()
         assertTrue(vm.state.value.paymentOpen)
         val key = vm.state.value.idempotencyKey
-        assertTrue(key.startsWith("pos_"))
+        assertTrue(Regex("^OFF-[0-9A-F]{4}-[0-9a-f-]{36}$").matches(key), key)
 
         vm.createOrder(isPhone = true)
         advanceUntilIdle()
@@ -1312,6 +1332,105 @@ class ViewModelTest {
         assertTrue("Kopi Sore" in sent[0].second)
         assertTrue("2x Latte" in sent[1].second && "Croissant" !in sent[1].second)
         assertEquals("Dicetak ke Kasir, Bar.", shown.last().message)
+    }
+
+    @Test
+    fun posOfflineQueuesOrderPrintsLocallyAndSyncsWithSameKey() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /products") { """[{"id":"p1","name":"Latte","price":25000,"isActive":true,"publishedChannels":{"POS":true},"category":{"id":"coffee","name":"Coffee"}}]""" }
+        route("GET /store") { """{"name":"Kopi Sore","settings":{"serviceRate":5}}""" }
+        val prefs = MemoryPreferences()
+        val offline = com.ubykasir.pos.data.OfflineStore(prefs, session, api, toasts, invalidations, backgroundScope, retryMs = 600_000)
+        val sent = mutableListOf<Pair<String, String>>()
+        val printers = object : com.ubykasir.pos.print.Printers {
+            override val pairHint = ""
+            override suspend fun list() = emptyList<com.ubykasir.pos.print.PrinterDevice>()
+            override suspend fun send(id: String, bytes: ByteArray) { sent += id to bytes.decodeToString() }
+        }
+        val printer = com.ubykasir.pos.print.PrintService(printers, MemoryPreferences(), toasts, this)
+        printer.select(com.ubykasir.pos.print.PrinterDevice("KASIR", "Kasir"))
+        val vm = PosViewModel(null, api, toasts, invalidations, now, printer, offline)
+        backgroundScope.launch { vm.products.state.collect {} }
+        backgroundScope.launch { vm.store.state.collect {} }
+        runCurrent()
+
+        // Internet putus: Kasir tetap memakai produk dan toko terakhir yang tersimpan di perangkat.
+        val down: () -> Pair<HttpStatusCode, String> = { throw IllegalStateException("tidak ada koneksi") }
+        listOf("GET /products", "GET /store", "POST /orders").forEach { routes[it] = down }
+        vm.products.refresh()
+        vm.store.refresh()
+        runCurrent()
+        assertEquals(listOf("Latte"), vm.posProducts().map { it.name })
+        assertEquals("Kopi Sore", vm.store.value.data?.name)
+        assertTrue(offline.offline.value)
+
+        vm.addLine(latte, emptyList(), 2, "")
+        val key = vm.state.value.idempotencyKey
+        val total = vm.totals().total
+        vm.createOrder(isPhone = false)
+        advanceTimeBy(1_000)
+        runCurrent()
+        val queued = offline.pending.value.single()
+        assertEquals(key.take(8), queued.tempNo)
+        assertTrue(queued.tempNo.startsWith("OFF-"))
+        assertEquals(key, queued.body.idempotencyKey)
+        assertEquals(total, queued.total)
+        assertEquals(queued.createdAt, queued.body.offlineAt)
+        assertEquals(queued.tempNo, vm.state.value.confirmedOrder?.orderNo)
+        assertTrue(vm.state.value.cart.isEmpty())
+        assertTrue(vm.state.value.idempotencyKey != key)
+        assertTrue(shown.any { it.message == "Offline: pesanan ${queued.tempNo} disimpan dan dikirim otomatis saat online." })
+        assertTrue(sent.any { (id, text) -> id == "KASIR" && queued.tempNo in text && "Kopi Sore" in text && "Latte" in text }, sent.toString())
+
+        // Masih offline: antrean tetap. Online lagi: dikirim dengan kunci dan jam penjualan yang sama, lalu dihapus.
+        offline.syncOnce()
+        assertEquals(1, offline.pending.value.size)
+        route("POST /orders") { """{"order":{"orderNo":"POS-77"},"duplicate":false}""" }
+        offline.syncOnce()
+        val body = requests.last { it.url.encodedPath.endsWith("/orders") }.json()
+        assertEquals(key, body["idempotencyKey"]?.jsonPrimitive?.content)
+        assertEquals(queued.createdAt, body["offlineAt"]?.jsonPrimitive?.content)
+        assertTrue(offline.pending.value.isEmpty())
+        runCurrent()
+        assertTrue(shown.any { it.message == "1 pesanan offline tersinkron." }, shown.toString())
+
+        // Ditolak server (bukan jaringan): ditandai gagal, tetap tersimpan, dan termuat lagi setelah aplikasi dibuka ulang.
+        route("POST /orders", HttpStatusCode.Conflict) { """{"success":false,"error":{"code":"CONFLICT","message":"Produk sudah dihapus."}}""" }
+        offline.enqueue(queued.copy(tempNo = "OFF-AAAA"))
+        offline.syncOnce()
+        assertEquals("Produk sudah dihapus.", offline.pending.value.single().error)
+        val reopened = com.ubykasir.pos.data.OfflineStore(prefs, session, api, toasts, invalidations, backgroundScope)
+        reopened.syncOnce()
+        assertEquals(listOf("OFF-AAAA"), reopened.pending.value.map { it.tempNo })
+    }
+
+    @Test
+    fun shellOfflineKeepsStoreNameAndPlanTabs() = runTest {
+        val now = setup()
+        session.signIn("anf", "jwt-1")
+        route("GET /store") { """{"name":"anf"}""" }
+        route("GET /entitlements") { """{"features":{"inv":false,"qr":true}}""" }
+        val offline = com.ubykasir.pos.data.OfflineStore(MemoryPreferences(), session, api, toasts, invalidations, backgroundScope)
+        val owner = com.ubykasir.pos.data.StaffDto(id = "st1", name = "Ani", role = "OWNER")
+        fun shell() = com.ubykasir.pos.ui.shell.ShellViewModel(owner, api, com.ubykasir.pos.data.AccountAuth(engine, session), invalidations, now, toasts, offline = offline)
+        val online = shell()
+        backgroundScope.launch { online.store.state.collect {} }
+        backgroundScope.launch { online.entitlements.state.collect {} }
+        runCurrent()
+        val tabs = online.tabs(online.entitlements.value.data?.features)
+
+        val down: () -> Pair<HttpStatusCode, String> = { throw IllegalStateException("tidak ada koneksi") }
+        routes["GET /store"] = down
+        routes["GET /entitlements"] = down
+        val offlineShell = shell()
+        backgroundScope.launch { offlineShell.store.state.collect {} }
+        backgroundScope.launch { offlineShell.entitlements.state.collect {} }
+        runCurrent()
+        assertEquals("anf", offlineShell.store.value.data?.name)
+        assertEquals(tabs, offlineShell.tabs(offlineShell.entitlements.value.data?.features))
+        assertFalse("inv" in tabs)
+        assertTrue("tables" in tabs)
     }
 
     @Test
