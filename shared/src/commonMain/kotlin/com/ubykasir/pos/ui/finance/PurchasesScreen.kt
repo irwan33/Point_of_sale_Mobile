@@ -36,6 +36,8 @@ import com.ubykasir.pos.ui.components.PosModal
 import com.ubykasir.pos.ui.components.SelectField
 import com.ubykasir.pos.ui.components.T
 import com.ubykasir.pos.ui.components.TextInput
+import com.ubykasir.pos.ui.components.DateInput
+import com.ubykasir.pos.ui.components.todayLocal
 import com.ubykasir.pos.ui.components.TwoColumns
 import com.ubykasir.pos.ui.theme.Lv
 
@@ -68,8 +70,8 @@ fun PurchasesScreen(vm: PurchasesViewModel, onBack: () -> Unit) {
         if (sm) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { kpis.forEach { kpi(it, Modifier.weight(1f)) } } else kpis.forEach { kpi(it, Modifier.fillMaxWidth()) }
         PosCard(Modifier.fillMaxWidth(), padding = 12.dp) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.Bottom) {
-                Field("Dari", modifier = Modifier.width(140.dp)) { TextInput(state.from, { vm.setFilter(from = it) }, "YYYY-MM-DD") }
-                Field("Sampai", modifier = Modifier.width(140.dp)) { TextInput(state.to, { vm.setFilter(to = it) }, "YYYY-MM-DD") }
+                Field("Dari", modifier = Modifier.width(140.dp)) { DateInput(state.from, { vm.setFilter(from = it) }) }
+                Field("Sampai", modifier = Modifier.width(140.dp)) { DateInput(state.to, { vm.setFilter(to = it) }) }
                 Field("Supplier", modifier = Modifier.width(180.dp)) { SelectField(state.supplierFilter, { vm.setFilter(supplier = it) }, listOf("" to "Semua supplier") + suppliers.map { it.id to it.name }) }
                 Field("Status", modifier = Modifier.width(150.dp)) { SelectField(state.status, { vm.setFilter(status = it) }, listOf("" to "Semua status") + PURCHASE_STATUSES) }
                 PosButton("Muat supplier", vm.suppliers::refresh, variant = ButtonVariant.GHOST, size = ButtonSize.SM)
@@ -134,7 +136,7 @@ fun PurchasesScreen(vm: PurchasesViewModel, onBack: () -> Unit) {
 @Composable
 private fun PayFields(dateLabel: String, p: PurchasePay, set: (PurchasePay) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Field(dateLabel) { TextInput(p.date, { set(p.copy(date = it)) }, "YYYY-MM-DD") }
+        Field(dateLabel) { DateInput(p.date, { set(p.copy(date = it)) }, max = todayLocal()) }
         Field("Nominal") { NumberInput(p.amount, { set(p.copy(amount = it)) }) }
         Field("Metode") { SelectField(p.method, { set(p.copy(method = it)) }, CASH_PAYMENT_METHODS) }
     }
@@ -152,7 +154,7 @@ private fun CreatePurchaseModal(vm: PurchasesViewModel, state: PurchasesState, b
                 PosButton("+", { vm.openSupplier(true) }, variant = ButtonVariant.GHOST, size = ButtonSize.SM)
             }
             TwoColumns(
-                { Field("Tanggal pembelian") { TextInput(state.date, { vm.setHeader(date = it) }, "YYYY-MM-DD") } },
+                { Field("Tanggal pembelian") { DateInput(state.date, { vm.setHeader(date = it) }, max = todayLocal()) } },
                 { Field("Nota / referensi") { TextInput(state.reference, { vm.setHeader(reference = it) }, "Opsional") } },
             )
             state.items.forEachIndexed { index, item ->

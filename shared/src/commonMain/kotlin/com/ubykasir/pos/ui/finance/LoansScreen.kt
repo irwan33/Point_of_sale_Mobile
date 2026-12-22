@@ -37,6 +37,8 @@ import com.ubykasir.pos.ui.components.PosModal
 import com.ubykasir.pos.ui.components.SelectField
 import com.ubykasir.pos.ui.components.T
 import com.ubykasir.pos.ui.components.TextInput
+import com.ubykasir.pos.ui.components.DateInput
+import com.ubykasir.pos.ui.components.todayLocal
 import com.ubykasir.pos.ui.components.TwoColumns
 import com.ubykasir.pos.ui.theme.Lv
 
@@ -73,7 +75,7 @@ fun LoansScreen(vm: LoansViewModel, onBack: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Pemberi pinjaman") { TextInput(d.lender, { vm.setDraft(d.copy(lender = it)) }) }
                 Field("Pokok pinjaman") { NumberInput(d.principal, { vm.setDraft(d.copy(principal = it)) }) }
-                Field("Tanggal pencairan") { TextInput(d.disbursementDate, { vm.setDraft(d.copy(disbursementDate = it)) }, "YYYY-MM-DD") }
+                Field("Tanggal pencairan") { DateInput(d.disbursementDate, { vm.setDraft(d.copy(disbursementDate = it)) }, max = todayLocal()) }
                 TwoColumns(
                     { Field("Bunga / tahun (%)") { NumberInput(d.annualRatePercent, { vm.setDraft(d.copy(annualRatePercent = it)) }) } },
                     { Field("Tenor (bulan)") { NumberInput(d.tenorMonths, { vm.setDraft(d.copy(tenorMonths = it)) }) } },
@@ -94,7 +96,7 @@ fun LoansScreen(vm: LoansViewModel, onBack: () -> Unit) {
         PosModal({ vm.setPayment(null) }, "Bayar pinjaman", loan?.let { "Sisa pokok ${absMoney(it.outstandingPrincipal)}" }, maxWidth = 384.dp,
             footer = { ModalActions({ vm.setPayment(null) }, vm::pay, "Simpan", vm.canPay() && !busy) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field("Tanggal bayar") { TextInput(p.date, { vm.setPayment(p.copy(date = it)) }, "YYYY-MM-DD") }
+                Field("Tanggal bayar") { DateInput(p.date, { vm.setPayment(p.copy(date = it)) }, max = todayLocal()) }
                 TwoColumns(
                     { Field("Pokok") { NumberInput(p.principalAmount, { vm.setPayment(p.copy(principalAmount = it)) }) } },
                     { Field("Bunga") { NumberInput(p.interestAmount, { vm.setPayment(p.copy(interestAmount = it)) }) } },
@@ -109,7 +111,7 @@ fun LoansScreen(vm: LoansViewModel, onBack: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.scheduleRows.forEachIndexed { index, row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-                        Field("Jatuh tempo", modifier = Modifier.weight(1f)) { TextInput(row.dueDate, { vm.setRow(index, row.copy(dueDate = it)) }, "YYYY-MM-DD") }
+                        Field("Jatuh tempo", modifier = Modifier.weight(1f)) { DateInput(row.dueDate, { vm.setRow(index, row.copy(dueDate = it)) }) }
                         Field("Pokok", modifier = Modifier.weight(1f)) { NumberInput(row.principalAmount, { vm.setRow(index, row.copy(principalAmount = it)) }) }
                         Field("Bunga", modifier = Modifier.weight(1f)) { NumberInput(row.interestAmount, { vm.setRow(index, row.copy(interestAmount = it)) }) }
                         PosButton("Hapus", { vm.removeRow(index) }, variant = ButtonVariant.GHOST, size = ButtonSize.SM)

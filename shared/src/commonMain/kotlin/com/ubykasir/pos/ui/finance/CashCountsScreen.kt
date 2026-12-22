@@ -32,6 +32,8 @@ import com.ubykasir.pos.ui.components.PosModal
 import com.ubykasir.pos.ui.components.SelectField
 import com.ubykasir.pos.ui.components.T
 import com.ubykasir.pos.ui.components.TextInput
+import com.ubykasir.pos.ui.components.DateInput
+import com.ubykasir.pos.ui.components.todayLocal
 import com.ubykasir.pos.ui.theme.Lv
 
 @Composable
@@ -78,7 +80,7 @@ fun CashCountsScreen(vm: CashCountsViewModel, onBack: () -> Unit) {
         val d = state.draft
         PosModal({ vm.openCreate(false) }, "Catat kas fisik", maxWidth = 384.dp, footer = { ModalActions({ vm.openCreate(false) }, vm::create, "Simpan", !busy) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field("Tanggal") { TextInput(d.date, { vm.setDraft(d.copy(date = it)) }, "YYYY-MM-DD") }
+                Field("Tanggal") { DateInput(d.date, { vm.setDraft(d.copy(date = it)) }, max = todayLocal()) }
                 Field("Sumber") { SelectField(d.source, { vm.setDraft(d.copy(source = it)) }, CASH_COUNT_SOURCES) }
                 Field("Jumlah kas fisik") { NumberInput(d.countedAmount, { vm.setDraft(d.copy(countedAmount = it)) }) }
                 Field("Catatan (opsional)") { TextInput(d.note, { vm.setDraft(d.copy(note = it)) }) }

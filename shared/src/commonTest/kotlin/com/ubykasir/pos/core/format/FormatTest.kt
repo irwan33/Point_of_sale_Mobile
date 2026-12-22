@@ -68,4 +68,15 @@ class FormatTest {
         assertEquals("5 Des 2026", formatDisplayDate("2026-12-05"))
         assertEquals("abc", formatDisplayDate("abc"))
     }
+
+    @Test
+    fun pickerValuesRoundTrip() {
+        assertEquals(kotlinx.datetime.LocalDate(2026, 12, 5), parsePickerDate("2026-12-05"))
+        assertEquals(null, parsePickerDate("2026-13-40"))
+        assertEquals(null, parsePickerDate(""))
+        assertEquals(8 to 5, parsePickerTime("08:05"))
+        assertEquals(null, parsePickerTime("8am"))
+        assertEquals("08:05", pickerTime(8, 5))
+        assertEquals("2026-01-09", pickerDate(2026, 1, 9))
+    }
 }

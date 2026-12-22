@@ -37,6 +37,8 @@ import com.ubykasir.pos.ui.components.PosModal
 import com.ubykasir.pos.ui.components.SelectField
 import com.ubykasir.pos.ui.components.T
 import com.ubykasir.pos.ui.components.TextInput
+import com.ubykasir.pos.ui.components.DateInput
+import com.ubykasir.pos.ui.components.todayLocal
 import com.ubykasir.pos.ui.theme.Lv
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -58,8 +60,8 @@ fun ExpensesScreen(vm: ExpensesViewModel, onBack: () -> Unit) {
         }
         PosCard(Modifier.fillMaxWidth(), padding = 12.dp) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.Bottom) {
-                Field("Dari", modifier = Modifier.width(140.dp)) { TextInput(state.from, { vm.setFilter(from = it) }, "YYYY-MM-DD") }
-                Field("Sampai", modifier = Modifier.width(140.dp)) { TextInput(state.to, { vm.setFilter(to = it) }, "YYYY-MM-DD") }
+                Field("Dari", modifier = Modifier.width(140.dp)) { DateInput(state.from, { vm.setFilter(from = it) }) }
+                Field("Sampai", modifier = Modifier.width(140.dp)) { DateInput(state.to, { vm.setFilter(to = it) }) }
                 Field("Kategori", modifier = Modifier.width(180.dp)) {
                     SelectField(state.category, { vm.setFilter(category = it) }, listOf("" to "Semua kategori") + categories.map { it to EXPENSE_CATEGORY_LABELS.getValue(it) })
                 }
@@ -117,7 +119,7 @@ fun ExpensesScreen(vm: ExpensesViewModel, onBack: () -> Unit) {
         val d = state.draft
         PosModal({ vm.openCreate(false) }, "Tambah beban", maxWidth = 384.dp, footer = { ModalActions({ vm.openCreate(false) }, vm::create, if (state.saving) "Menyimpan..." else "Simpan", !state.saving) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field("Tanggal dibayar") { TextInput(d.date, { vm.setDraft(d.copy(date = it)) }, "YYYY-MM-DD") }
+                Field("Tanggal dibayar") { DateInput(d.date, { vm.setDraft(d.copy(date = it)) }, max = todayLocal()) }
                 Field("Kategori") { SelectField(d.category, { vm.setDraft(d.copy(category = it)) }, categories.filter { it != "PENYUSUTAN" }.map { it to EXPENSE_CATEGORY_LABELS.getValue(it) }) }
                 Field("Nominal (Rupiah)") { NumberInput(d.amount, { vm.setDraft(d.copy(amount = it)) }) }
                 Field("Metode bayar") { SelectField(d.paymentMethod, { vm.setDraft(d.copy(paymentMethod = it)) }, CASH_PAYMENT_METHODS) }

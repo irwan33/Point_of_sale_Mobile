@@ -67,6 +67,9 @@ import com.ubykasir.pos.ui.components.SelectField
 import com.ubykasir.pos.ui.components.T
 import com.ubykasir.pos.ui.components.TabItem
 import com.ubykasir.pos.ui.components.TextInput
+import com.ubykasir.pos.ui.components.DateInput
+import com.ubykasir.pos.ui.components.TimeInput
+import com.ubykasir.pos.ui.components.todayLocal
 import com.ubykasir.pos.ui.components.TwoColumns
 import com.ubykasir.pos.ui.shell.LocalStoreSlug
 import com.ubykasir.pos.ui.shell.mainPadding
@@ -219,8 +222,8 @@ private fun HoursTab(vm: SettingsViewModel, state: SettingsState, store: StoreDt
                     0 -> T(DAY_LABELS[row], 11, weight = FontWeight.Bold)
                     1 -> PosSwitch(hour.isOpen, { vm.setHour(row, hour.copy(isOpen = it)) }, label = "Buka ${DAY_LABELS[row]}")
                     // shortcut: jam diketik HH:MM (web: input type=time); pemilih jam native bila pemilik meminta.
-                    2 -> PosInput(hour.openTime, { vm.setHour(row, hour.copy(openTime = it.take(5))) }, enabled = hour.isOpen, placeholder = "08:00")
-                    else -> PosInput(hour.closeTime, { vm.setHour(row, hour.copy(closeTime = it.take(5))) }, enabled = hour.isOpen, placeholder = "22:00")
+                    2 -> TimeInput(hour.openTime, { vm.setHour(row, hour.copy(openTime = it)) }, enabled = hour.isOpen, placeholder = "08:00")
+                    else -> TimeInput(hour.closeTime, { vm.setHour(row, hour.copy(closeTime = it)) }, enabled = hour.isOpen, placeholder = "22:00")
                 }
             }
             FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -233,7 +236,7 @@ private fun HoursTab(vm: SettingsViewModel, state: SettingsState, store: StoreDt
     }, {
         Panel("Hari libur khusus") {
             TwoColumns(
-                { Field("Tanggal") { TextInput(state.holidayDate, { vm.setHoliday(it.take(10), state.holidayNote) }, "YYYY-MM-DD") } },
+                { Field("Tanggal") { DateInput(state.holidayDate, { vm.setHoliday(it.take(10), state.holidayNote) }) } },
                 { Field("Keterangan") { TextInput(state.holidayNote, { vm.setHoliday(state.holidayDate, it) }, "Libur nasional") } },
             )
             PosButton("Tambah hari libur", vm::addHoliday, Modifier.padding(top = 8.dp), variant = ButtonVariant.DARK, size = ButtonSize.SM, enabled = !state.pending && state.holidayDate.isNotEmpty())

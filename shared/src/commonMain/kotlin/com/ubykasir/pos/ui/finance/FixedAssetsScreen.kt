@@ -32,6 +32,8 @@ import com.ubykasir.pos.ui.components.PosModal
 import com.ubykasir.pos.ui.components.SelectField
 import com.ubykasir.pos.ui.components.T
 import com.ubykasir.pos.ui.components.TextInput
+import com.ubykasir.pos.ui.components.DateInput
+import com.ubykasir.pos.ui.components.todayLocal
 import com.ubykasir.pos.ui.components.TwoColumns
 import com.ubykasir.pos.ui.theme.Lv
 
@@ -80,7 +82,7 @@ fun FixedAssetsScreen(vm: FixedAssetsViewModel, onBack: () -> Unit) {
             footer = { ModalActions({ vm.openCreate(false) }, vm::create, if (busy) "Menyimpan..." else "Simpan", !busy) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field("Nama aset") { TextInput(d.name, { vm.setDraft(d.copy(name = it)) }) }
-                Field("Tanggal perolehan") { TextInput(d.acquisitionDate, { vm.setDraft(d.copy(acquisitionDate = it)) }, "YYYY-MM-DD") }
+                Field("Tanggal perolehan") { DateInput(d.acquisitionDate, { vm.setDraft(d.copy(acquisitionDate = it)) }, max = todayLocal()) }
                 TwoColumns(
                     { Field("Harga perolehan") { NumberInput(d.cost, { vm.setDraft(d.copy(cost = it)) }) } },
                     { Field("Umur (bulan)") { NumberInput(d.usefulLifeMonths, { vm.setDraft(d.copy(usefulLifeMonths = it)) }) } },

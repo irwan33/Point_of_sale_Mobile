@@ -47,6 +47,8 @@ import com.ubykasir.pos.ui.components.PosCard
 import com.ubykasir.pos.ui.components.T
 import com.ubykasir.pos.ui.components.TabItem
 import com.ubykasir.pos.ui.components.TextInput
+import com.ubykasir.pos.ui.components.DateInput
+import com.ubykasir.pos.ui.components.todayLocal
 import com.ubykasir.pos.ui.components.UnderlineTabs
 import com.ubykasir.pos.ui.shell.LocalStoreSlug
 import com.ubykasir.pos.ui.shell.ShellNav
@@ -148,7 +150,7 @@ fun FinanceScreen(vm: FinanceViewModel, nav: ShellNav, open: (String) -> Unit) {
                 PosCard(Modifier.fillMaxWidth(), padding = 12.dp) {
                     if (state.tab == "balance") {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.Bottom) {
-                            Field("Posisi per tanggal", modifier = Modifier.width(160.dp)) { TextInput(state.asOf, vm::setAsOf, "YYYY-MM-DD") }
+                            Field("Posisi per tanggal", modifier = Modifier.width(160.dp)) { DateInput(state.asOf, vm::setAsOf) }
                             T(range, 10, Lv.muted, modifier = Modifier.padding(bottom = 4.dp))
                         }
                     } else {
@@ -160,8 +162,8 @@ fun FinanceScreen(vm: FinanceViewModel, nav: ShellNav, open: (String) -> Unit) {
                                 }
                             }
                             if (state.period == "custom") {
-                                Field("Dari", modifier = Modifier.width(140.dp)) { TextInput(state.from, vm::setFrom, "YYYY-MM-DD") }
-                                Field("Sampai", modifier = Modifier.width(140.dp)) { TextInput(state.to, vm::setTo, "YYYY-MM-DD") }
+                                Field("Dari", modifier = Modifier.width(140.dp)) { DateInput(state.from, vm::setFrom) }
+                                Field("Sampai", modifier = Modifier.width(140.dp)) { DateInput(state.to, vm::setTo) }
                             }
                             T(range, 10, Lv.muted, modifier = Modifier.padding(bottom = 4.dp))
                             PosButton("Muat ulang", vm.report::refresh, variant = ButtonVariant.GHOST, size = ButtonSize.SM)

@@ -37,6 +37,8 @@ import com.ubykasir.pos.ui.components.PosModal
 import com.ubykasir.pos.ui.components.SelectField
 import com.ubykasir.pos.ui.components.T
 import com.ubykasir.pos.ui.components.TextInput
+import com.ubykasir.pos.ui.components.DateInput
+import com.ubykasir.pos.ui.components.todayLocal
 import com.ubykasir.pos.ui.theme.Lv
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -75,8 +77,8 @@ fun EquityScreen(vm: EquityViewModel, onBack: () -> Unit) {
         else kpis.forEach { it(Modifier.fillMaxWidth()) }
         PosCard(Modifier.fillMaxWidth(), padding = 12.dp) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.Bottom) {
-                Field("Dari", modifier = Modifier.width(140.dp)) { TextInput(state.from, { vm.setFilter(from = it) }, "YYYY-MM-DD") }
-                Field("Sampai", modifier = Modifier.width(140.dp)) { TextInput(state.to, { vm.setFilter(to = it) }, "YYYY-MM-DD") }
+                Field("Dari", modifier = Modifier.width(140.dp)) { DateInput(state.from, { vm.setFilter(from = it) }) }
+                Field("Sampai", modifier = Modifier.width(140.dp)) { DateInput(state.to, { vm.setFilter(to = it) }) }
                 Field("Tipe", modifier = Modifier.width(190.dp)) { SelectField(state.type, { vm.setFilter(type = it) }, listOf("" to "Semua tipe") + OWNER_EQUITY_TYPES) }
                 PosButton("Muat ulang", vm.equity::refresh, variant = ButtonVariant.GHOST, size = ButtonSize.SM)
             }
@@ -119,7 +121,7 @@ fun EquityScreen(vm: EquityViewModel, onBack: () -> Unit) {
         PosModal({ vm.openCreate(false) }, "Setoran / prive", maxWidth = 384.dp,
             footer = { ModalActions({ vm.openCreate(false) }, vm::create, if (busy) "Menyimpan..." else "Simpan", !busy) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field("Tanggal") { TextInput(d.date, { vm.setDraft(d.copy(date = it)) }, "YYYY-MM-DD") }
+                Field("Tanggal") { DateInput(d.date, { vm.setDraft(d.copy(date = it)) }, max = todayLocal()) }
                 Field("Tipe") { SelectField(d.type, vm::setType, OWNER_EQUITY_TYPES) }
                 Field("Nominal") {
                     if (opening) PosInput(d.amount, {}, Modifier.fillMaxWidth(), enabled = false) else NumberInput(d.amount, { vm.setDraft(d.copy(amount = it)) })

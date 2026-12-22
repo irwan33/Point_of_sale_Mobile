@@ -124,3 +124,16 @@ fun formatDisplayDate(value: String): String {
     val date = runCatching { kotlinx.datetime.LocalDate.parse(value) }.getOrNull() ?: return value
     return "${date.day} ${SHORT_MONTHS[date.month.ordinal]} ${date.year}"
 }
+
+/** Nilai kolom tanggal (`<input type="date">`): YYYY-MM-DD, null bila tidak valid. */
+fun parsePickerDate(value: String): kotlinx.datetime.LocalDate? = runCatching { kotlinx.datetime.LocalDate.parse(value) }.getOrNull()
+
+/** Nilai kolom jam (`<input type="time">`): HH:MM, null bila tidak valid. */
+fun parsePickerTime(value: String): Pair<Int, Int>? {
+    val match = Regex("^(\\d{2}):(\\d{2})$").find(value) ?: return null
+    val (hour, minute) = match.destructured
+    return (hour.toInt() to minute.toInt()).takeIf { it.first < 24 && it.second < 60 }
+}
+
+fun pickerTime(hour: Int, minute: Int) = "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
+fun pickerDate(year: Int, month: Int, day: Int) = kotlinx.datetime.LocalDate(year, month, day).toString()
