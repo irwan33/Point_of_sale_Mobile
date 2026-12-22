@@ -293,3 +293,9 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Temuan: saat offline header shell menampilkan fallback "Kopi Sore" (sama dengan web `store?.name ?? 'Kopi Sore'`) dan semua tab termasuk Inventory, karena query store/entitlements di ShellViewModel belum lewat cache. Diperbaiki memakai `OfflineStore.cached` dengan kunci yang sama dengan Kasir. Tes baru `shellOfflineKeepsStoreNameAndPlanTabs`.
 - Bukti tablet setelah perbaikan (mode pesawat, aplikasi dibuka ulang): header "anf · Tutup · Basic · Trial 7 hari", tanpa tab Inventory, banner "Offline · memakai data terakhir", katalog "Packet nasi Ayam" dan panel Order detail berdampingan. Mode pesawat dimatikan lagi. Tidak ada data yang dibuat.
 - Tes: 83 lulus, 0 gagal (ViewModel 37). APK yang sama dipasang juga di emulator HP.
+
+## Tahap 4.15 (lanjutan): Gambar pertama dari tablet dan perbaikan refresh katalog (commit 646225e)
+- Atas permintaan pemilik: gambar dari dcostseafood.id (JPEG 760x760, 207 KB) diunduh, didorong ke galeri emulator tablet, lalu diunggah lewat Produk & HPP > Edit "Packet nasi Ayam" (usaha anf) > Pilih gambar > Simpan. Field lain tidak diubah.
+- Bukti: /api/v1/public/menu anf memuat imageUrl /api/v1/media/products/eb2ef0fc-.../48521c7f-....jpg; GET di ubykasir.com dan anf.ubykasir.com 200 image/jpeg 127706 byte (dikecilkan di perangkat), cache-control immutable. Kasir tablet menampilkan foto.
+- Temuan: setelah Simpan, katalog Kasir tetap tanpa gambar sampai aplikasi dibuka ulang. Penyebab: CategoryChips, PhoneLayout, dan Catalog membaca produk lewat vm (StateFlow.value) tanpa berlangganan, sehingga Compose tidak menggambar ulang saat query produk diperbarui. Diperbaiki dengan berlangganan state produk di ketiganya. Perbaikan belum diulang di emulator (perlu mengubah produk produksi lagi).
+- Tes: 83 lulus, 0 gagal. APK dipasang di emulator tablet dan HP.
