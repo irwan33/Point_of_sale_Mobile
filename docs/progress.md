@@ -166,3 +166,10 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Penyimpangan: unggah bukti dan unduh bukti membuka halaman Tagihan web di peramban (aplikasi belum punya pemilih/penyimpan berkas Android/iOS); ditandai shortcut di BillingScreen.kt.
 - Tes: 59 lulus, 0 gagal (Format 7, ViewModel 19, AppModule 1, Query 3, Data 9, Money 12, Domain 3, EscPos 4, PrintService 1). Tes baru `websiteTogglesAndSyncMatchWeb` dan `billingReadAndPlanSwitchMatchWeb` ditulis dulu dan gagal kompilasi.
 - Menunggu pemilik: keputusan apakah unggah bukti transfer perlu native (pemilih berkas) atau cukup lewat peramban.
+
+## Tahap 4.5: Pengaturan native (commit 93b41ee)
+- Port apps/web/app/app/settings/page.tsx, 8 tab: Profil toko (+ pratinjau, status hari ini), Jam operasional (tabel 7 hari, Salin jam Senin, batasi pesanan, hari libur), Pesanan dan QR (sakelar langsung simpan, angka simpan saat kehilangan fokus seperti onBlur), Pembayaran dan pajak, Struk (nama/alamat ke /store lalu /store/receipt, pratinjau, hapus logo, printer Bluetooth aplikasi menggantikan kartu Web Bluetooth), Staf dan peran (hanya Pemilik; tambah staf PIN 4 digit, email hanya Manajer oleh Pemilik, ubah PIN, aktif/nonaktif), Data dan sistem (audit bila fitur audit), Akun saya.
+- Body PATCH /store/settings hanya berisi kunci yang diubah, urutan dan konversi Number() sama dengan web; draf diisi sekali per toko seperti initializedStoreRef.
+- Penyimpangan (dibuka di Pengaturan web): unggah logo (pemilih + resize 128px), ekspor JSON, impor CSV produk/resep, kartu Akun saya (email + password) dan tambah usaha. Jam diketik HH:MM dan tanggal libur YYYY-MM-DD (web: input time/date), ditandai shortcut.
+- Tes: 60 lulus, 0 gagal (Format 7, ViewModel 20, AppModule 1, Query 3, Data 9, Money 12, Domain 3, EscPos 4, PrintService 1). Tes baru `settingsDraftsSendWebBodies` ditulis dulu dan gagal kompilasi.
+- Menunggu pemilik: perlu tidaknya pemilih berkas native (logo, CSV, bukti transfer) dan pemilih jam/tanggal native.
