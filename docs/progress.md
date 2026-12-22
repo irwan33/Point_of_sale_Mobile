@@ -245,3 +245,11 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Bukti: terpasang di emulator HP dan tablet, berjalan tanpa crash; tanpa panggilan, banner tidak tampil.
 - Belum diuji: panggilan sungguhan. Membuat panggilan berarti menulis data di produksi, dan toko sedang Tutup (server menolak panggilan saat toko tutup). Perlu dicoba pemilik saat toko buka.
 - Batasan: hanya saat aplikasi terbuka di layar; aplikasi tertutup atau di latar belakang tidak berbunyi (butuh push notification dari server). Web staf tetap tanpa bunyi.
+
+## Tahap 4.13: Push notification dari server (BERHENTI, menunggu pemilik)
+- Permintaan pemilik: push notification dari server untuk panggilan pelayan, agar tetap berbunyi saat aplikasi ditutup atau di latar belakang.
+- Berhenti sesuai AGENTS.md: push Android membutuhkan Firebase Cloud Messaging (proyek Firebase/Google Cloud, `google-services.json` untuk aplikasi, dan kunci service account untuk server). iOS membutuhkan kunci APNs dari akun Apple Developer, yang dikirim lewat FCM atau langsung ke APNs. Belum ada kode yang diubah.
+- Yang dibutuhkan dari pemilik bila memilih FCM: (1) proyek Firebase dengan aplikasi Android `com.ubykasir.pos`, (2) `google-services.json` (boleh masuk repo aplikasi; isinya pengenal, bukan rahasia), (3) kunci service account JSON untuk server, disimpan hanya di `.env` produksi, tidak di repo, (4) untuk iOS: kunci APNs (.p8), Key ID, dan Team ID.
+- Perkiraan pekerjaan bila disetujui: migrasi baru tabel token perangkat per staf/tenant; endpoint daftar dan hapus token; server mengirim push saat `POST /public/service-requests` ke perangkat Pemilik/Manajer/Kasir tenant itu; aplikasi meminta izin notifikasi (Android 13+), mendaftarkan token saat login, menghapusnya saat logout, dan menampilkan notifikasi berbunyi. Paket baru wajib versi persis dan dirilis lebih dari 14 hari.
+- Alternatif tanpa Google: foreground service Android yang terus memeriksa `/service-requests` dengan notifikasi tetap "UbyKasir memantau panggilan" di status bar. Berbunyi walau aplikasi di latar belakang, tetapi tidak setelah aplikasi dihentikan paksa, memakai baterai lebih banyak, dan tidak berlaku di iOS.
+- Menunggu pemilik: pilih FCM (siapkan kredensial di atas) atau alternatif foreground service.
