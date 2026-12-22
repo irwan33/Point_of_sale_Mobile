@@ -263,3 +263,7 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Bukti emulator HP (Google APIs): logcat "FirebaseInitProvider: FirebaseApp initialization successful"; dialog "Allow UbyKasir to send you notifications?" muncul dan diizinkan; `dumpsys notification` menunjukkan channel `service_calls` mImportance=4 dengan suara notifikasi.
 - Batasan: token yang diperbarui FCM saat aplikasi tertutup baru terdaftar saat aplikasi dibuka lagi (tanpa `onNewToken`). Sesi yang kedaluwarsa tanpa Keluar meninggalkan token sampai staf lain login di perangkat itu atau staf dinonaktifkan. iOS belum.
 - Menunggu pemilik: kunci service account di server dan deploy (lihat docs repo web); uji ujung ke ujung dengan QR asli saat toko buka; untuk iOS: kunci APNs (.p8), Key ID, Team ID.
+
+## Merge ke main (c7f64ef)
+- Atas permintaan pemilik: `feat/kmp-app` (57 commit) di-merge `--no-ff` ke main 59610ea dan di-push. Tanpa konflik; tree hasil merge identik dengan `feat/kmp-app` yang lulus gerbang terakhir (79 tes, 0 gagal; iOS kompilasi lulus).
+- Masih menunggu pemilik: tes printer sungguhan, pemilih file native, proyek Xcode iOS dan push iOS (APNs), keystore rilis, ganti kata sandi demo.
