@@ -159,3 +159,10 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Penyimpangan: "Buka" pada pesanan meja membuka tab Pesanan dengan pesanan terpilih (web: modal detail); "Cetak" di lembar QR membuka halaman Meja web di peramban karena aplikasi tidak punya window.print.
 - Tes: 57 lulus, 0 gagal (Format 7, ViewModel 17, AppModule 1, Query 3, Data 9, Money 12, Domain 3, EscPos 4, PrintService 1). Tes baru `tablesActionsMatchWeb` (hitungan, label status, detail, filter area, tambah, toggle, ganti QR, layani dengan body {}, lunasi, tutup sesi) ditulis dulu dan gagal kompilasi.
 - Belum dilihat di emulator (butuh login email pemilik).
+
+## Tahap 4.4: Website dan Tagihan native (commit 8995bde)
+- Website (apps/web/app/app/website/page.tsx): sakelar kanal QR/Website/jam operasional (PATCH /store/settings satu kunci), pratinjau pelanggan (buka /order di peramban, QR meja ke tab Meja), status sinkronisasi (OK -> simulasikan gagal, FAIL -> coba ulang), produk publik dengan status stok; 2 kolom pada >= 1024dp.
+- Tagihan (apps/web/app/app/billing/page.tsx): langganan + PlanSwitch (hanya Pemilik, Basic <-> Expert, invalidasi semua query lewat kunci baru "*"), rekening transfer, tagihan langganan per usaha, notifikasi (tandai dibaca), riwayat tagihan, modal detail (rincian, alasan tolak, bukti, pembayaran terverifikasi).
+- Penyimpangan: unggah bukti dan unduh bukti membuka halaman Tagihan web di peramban (aplikasi belum punya pemilih/penyimpan berkas Android/iOS); ditandai shortcut di BillingScreen.kt.
+- Tes: 59 lulus, 0 gagal (Format 7, ViewModel 19, AppModule 1, Query 3, Data 9, Money 12, Domain 3, EscPos 4, PrintService 1). Tes baru `websiteTogglesAndSyncMatchWeb` dan `billingReadAndPlanSwitchMatchWeb` ditulis dulu dan gagal kompilasi.
+- Menunggu pemilik: keputusan apakah unggah bukti transfer perlu native (pemilih berkas) atau cukup lewat peramban.
