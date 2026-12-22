@@ -206,6 +206,7 @@ fun ShellScreen(slug: String, staff: StaffDto, onLogout: () -> Unit, onSwitchTen
                     "pos" -> PosScreen(staff, koinViewModel<PosViewModel>("pos-${addTo.orEmpty()}", addTo), nav, addTo)
                     "orders" -> OrdersScreen(staff, koinViewModel<OrdersViewModel>("orders"), nav, openOrderNo) { openOrderNo = null }
                     "kds" -> KdsScreen(koinViewModel<KdsViewModel>("kds"), nav)
+                    "inv" -> com.ubykasir.pos.ui.inventory.InventoryScreen(koinViewModel<com.ubykasir.pos.ui.inventory.InventoryViewModel>("inv"))
                     "rep" -> com.ubykasir.pos.ui.reports.ReportsScreen(staff, koinViewModel<com.ubykasir.pos.ui.reports.ReportsViewModel>("rep", staff), nav)
                 }
               }

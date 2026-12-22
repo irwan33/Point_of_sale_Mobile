@@ -4,6 +4,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.encodeURLPathPart
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.serializer
 
 /** Endpoint yang dipakai layar staf tahap pertama; path, query, dan body sama dengan apps/web. */
@@ -29,6 +30,14 @@ class PosApi(private val client: ApiClient) {
     suspend fun topProducts(from: String, to: String): List<TopProductRow> =
         client.get("/reports/top-products" + buildQuery("limit" to 5, "from" to from, "to" to to))
     suspend fun businesses(): BusinessesRevenue = client.get("/dashboard/businesses")
+
+    // Inventori (apps/web/app/app/inventory).
+    suspend fun ingredients(): List<Ingredient> = client.get("/ingredients?limit=100&active=true")
+    suspend fun stockMovements(query: String): List<StockMovement> = client.get("/stock-movements$query")
+    suspend fun ingredientAction(id: String, action: String, body: JsonObject): JsonElement =
+        client.send(HttpMethod.Post, "/ingredients/${id.encodeURLPathPart()}/$action", body)
+    suspend fun updateIngredient(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/ingredients/${id.encodeURLPathPart()}", body)
+    suspend fun createIngredient(body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/ingredients", body)
 
     // Laporan (apps/web/app/app/reports).
     suspend fun dailyClosing(date: String): DailyClosing = client.get("/reports/daily-closing?date=$date")

@@ -697,7 +697,7 @@ internal fun PeriodReports(vm: ReportsViewModel, sm: Boolean, lg: Boolean) {
 }
 
 @Composable
-private fun Kpi(label: String, value: String, modifier: Modifier) {
+internal fun Kpi(label: String, value: String, modifier: Modifier) {
     val shape = RoundedCornerShape(16.dp)
     Column(modifier.softShadow(shape).clip(shape).background(Lv.surface).border(1.dp, Lv.line, shape).padding(horizontal = 14.dp, vertical = 12.dp)) {
         T(label, 10, Lv.muted)
@@ -705,11 +705,11 @@ private fun Kpi(label: String, value: String, modifier: Modifier) {
     }
 }
 
-private data class Cell(val text: String, val badge: BadgeTone? = null)
+internal data class Cell(val text: String, val badge: BadgeTone? = null)
 
 /** Table/Th/Td @pos/ui: teks 11, judul kolom 10 tebal abu-abu, garis bawah tiap baris. */
 @Composable
-private fun ReportTable(headers: List<Pair<String, Boolean>>, rows: List<List<Cell>>) {
+internal fun ReportTable(headers: List<Pair<String, Boolean>>, rows: List<List<Cell>>) {
     val weights = headers.indices.map { if (it == 0) 1.6f else 1f }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().bottomLine()) {

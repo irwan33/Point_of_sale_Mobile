@@ -18,6 +18,9 @@ import com.ubykasir.pos.ui.kds.kdsBoard
 import com.ubykasir.pos.ui.login.AccountLoginViewModel
 import com.ubykasir.pos.ui.login.PinLoginViewModel
 import com.ubykasir.pos.ui.login.AccountStep
+import com.ubykasir.pos.ui.inventory.InventoryKpis
+import com.ubykasir.pos.ui.inventory.InventoryViewModel
+import com.ubykasir.pos.ui.inventory.inventoryKpis
 import com.ubykasir.pos.ui.orders.OrderDetailViewModel
 import com.ubykasir.pos.ui.orders.OrdersViewModel
 import com.ubykasir.pos.ui.orders.itemEditRules
@@ -34,6 +37,7 @@ import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
@@ -55,6 +59,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.AfterTest
@@ -197,6 +203,74 @@ class ViewModelTest {
         advanceTimeBy(100)
         assertEquals("kopisore", single.state.value.storeChosen)
         assertEquals("kopisore", session.tenantSlug.value)
+    }
+
+    @Test
+    fun inventoryFormsSendWebBodiesAndInvalidate() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        val invalidated = mutableListOf<Set<String>>()
+        backgroundScope.launch { invalidations.events.collect { invalidated += it } }
+        route("GET /ingredients") {
+            """[{"id":"i1","name":"Susu","baseUnit":"ml","costPerBaseUnit":20,"minCostPerBaseUnit":null,"maxCostPerBaseUnit":30,
+               "minStock":500,"currentStock":1250.5,"reservedStock":100,"available":1150.5,"status":"SAFE","statusLabel":"Aman",
+               "units":[{"id":"u1","name":"liter","conversionFactor":1000}]},
+               {"id":"i2","name":"Gula","baseUnit":"g","currentStock":0,"status":"OUT","statusLabel":"Habis","units":[]}]"""
+        }
+        route("POST /ingredients/i1/restock") { """{"id":"i1"}""" }
+        route("POST /ingredients/i1/adjustment") { """{"id":"i1"}""" }
+        route("PATCH /ingredients/i1") { """{"id":"i1"}""" }
+        route("POST /ingredients") { """{"id":"i3"}""" }
+        fun sent() = requests.last { it.method != HttpMethod.Get }
+        val vm = InventoryViewModel(api, toasts, invalidations, now)
+        backgroundScope.launch { vm.ingredients.state.collect {} }
+        runCurrent()
+        assertEquals(InventoryKpis(total = 2, low = 0, out = 1, reserved = 1), inventoryKpis(vm.ingredients.value.data!!))
+
+        // Stok masuk: tanpa harga beli > 0 tidak bisa disimpan; satuan beli dan harga ikut dikirim.
+        vm.openRestock()
+        assertEquals("i1", vm.state.value.restock.ingredientId)
+        vm.setRestock(vm.state.value.restock.copy(quantity = "2", unitId = "u1"))
+        assertFalse(vm.canSave())
+        vm.setRestock(vm.state.value.restock.copy(purchasePrice = "15000"))
+        assertTrue(vm.canSave())
+        vm.save()
+        runCurrent()
+        val restock = sent().json()
+        assertEquals(2.0, restock["quantity"]!!.jsonPrimitive.double)
+        assertEquals("u1", restock["unitId"]!!.jsonPrimitive.content)
+        assertEquals(15000.0, restock["purchasePrice"]!!.jsonPrimitive.double)
+        assertEquals("Stok masuk", restock["note"]!!.jsonPrimitive.content)
+        assertEquals(Toast("Stok masuk dicatat.", ToastTone.SUCCESS), shown.last())
+        assertNull(vm.state.value.mode)
+        assertEquals(setOf("ingredients", "stock-movements", "products", "dashboard"), invalidated.last())
+
+        // Penyesuaian: hitungan fisik diisi dari stok saat ini seperti String(number) di web.
+        vm.openAdjustment(vm.ingredients.value.data!![0])
+        assertEquals("1250.5", vm.state.value.adjustment.newPhysicalStock)
+        assertFalse(vm.canSave())
+        vm.setAdjustment(vm.state.value.adjustment.copy(reason = "stok opname"))
+        vm.save()
+        runCurrent()
+        assertEquals("""{"newPhysicalStock":1250.5,"reason":"stok opname"}""", (sent().body as TextContent).text)
+
+        // Batas biaya: kosong = null (tanpa batas).
+        vm.openBounds(vm.ingredients.value.data!![0])
+        assertEquals("30", vm.state.value.bounds.maxCostPerBaseUnit)
+        vm.setBounds(vm.state.value.bounds.copy(maxCostPerBaseUnit = " "))
+        vm.save()
+        runCurrent()
+        assertEquals("""{"costPerBaseUnit":20.0,"minCostPerBaseUnit":null,"maxCostPerBaseUnit":null}""", (sent().body as TextContent).text)
+
+        // Bahan baru: satuan beli hanya bila nama dan konversi > 0.
+        vm.openNew()
+        vm.setNewIngredient(vm.state.value.newIngredient.copy(name = "Kopi", purchaseUnitName = "kg", purchaseUnitFactor = "abc"))
+        vm.save()
+        runCurrent()
+        val created = sent().json()
+        assertEquals("g", created["baseUnit"]!!.jsonPrimitive.content)
+        assertEquals(0, created["purchaseUnits"]!!.jsonArray.size)
+        assertEquals(Toast("Bahan baru ditambahkan.", ToastTone.SUCCESS), shown.last())
     }
 
     @Test

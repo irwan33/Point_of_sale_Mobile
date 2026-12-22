@@ -121,6 +121,19 @@ class MoneyTest {
         cases.forEach { (value, expected) -> assertEquals(expected, formatCompactIDR(value), "nilai $value") }
     }
 
+    @Test
+    fun numberInputsBehaveLikeJsNumber() {
+        // Number(value) dari <input type="number">: kosong = 0, bukan angka = NaN (JSON.stringify -> null).
+        assertEquals(0.0, jsNumber(""))
+        assertEquals(12.0, jsNumber("12"))
+        assertEquals(1.5, jsNumber("1.5"))
+        assertEquals(1000.0, jsNumber("1e3"))
+        assertTrue(jsNumber("abc").isNaN())
+        assertEquals(0.0, jsonNumber(""))
+        assertEquals(null, jsonNumber("1,5"))
+        assertEquals(7.0, jsonNumber("7"))
+    }
+
     // Membedakan 0.0 dan -0.0 seperti Object.is di JavaScript.
     private fun assertSameDouble(expected: Double, actual: Double, message: String) {
         assertTrue(expected.equals(actual), "$message: diharapkan $expected, didapat $actual")

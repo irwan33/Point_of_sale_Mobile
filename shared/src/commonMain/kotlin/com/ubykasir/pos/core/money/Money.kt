@@ -90,6 +90,15 @@ fun applyDiscountInput(input: String): Double {
     return max(0.0, kotlin.math.min(100.0, if (parsed.isNaN()) 0.0 else parsed))
 }
 
+/** `Number(value)` dari input type=number: kosong = 0, teks bukan angka = NaN. */
+fun jsNumber(input: String): Double = if (input.isEmpty()) 0.0 else if (NUMBER_INPUT.matches(input)) input.toDouble() else Double.NaN
+
+/** `Number(value)` setelah JSON.stringify: NaN dikirim sebagai null. */
+fun jsonNumber(input: String): Double? = jsNumber(input).takeUnless { it.isNaN() }
+
+/** `Number(value) || 0`. */
+fun jsNumberOrZero(input: String): Double = jsNumber(input).takeUnless { it.isNaN() } ?: 0.0
+
 /** `String(number)` JavaScript untuk angka tampilan (diskon, stok): bilangan bulat tanpa ".0". */
 fun jsNumberString(value: Double): String {
     // shortcut: |angka| < 0,001 atau >= 1e7 non-bulat ditulis Kotlin dengan notasi E (JS: desimal biasa); tidak terjadi untuk diskon/stok wajar.

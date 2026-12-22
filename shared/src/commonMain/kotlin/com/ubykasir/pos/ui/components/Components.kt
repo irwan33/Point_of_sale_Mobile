@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
@@ -545,5 +546,25 @@ fun PageHeader(title: String, description: String? = null, modifier: Modifier = 
             description?.let { T(it, 13, Lv.muted, modifier = Modifier.padding(top = 2.dp)) }
         }
         actions?.let { Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = it) }
+    }
+}
+
+/** Table/Th/Td @pos/ui dengan sel bebas (tombol, badge). `right` meratakan kolom ke kanan. */
+@Composable
+fun DataTable(headers: List<Pair<String, Boolean>>, weights: List<Float>, rows: Int, cell: @Composable (row: Int, column: Int) -> Unit) {
+    val line = Modifier.drawBehind { drawLine(Lv.line, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx()) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().then(line)) {
+            headers.forEachIndexed { index, (label, right) ->
+                T(label, 10, Lv.muted, FontWeight.SemiBold, Modifier.weight(weights[index]).padding(8.dp), align = if (right) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Start, maxLines = 1)
+            }
+        }
+        repeat(rows) { row ->
+            Row(Modifier.fillMaxWidth().then(line), verticalAlignment = Alignment.CenterVertically) {
+                headers.forEachIndexed { index, (_, right) ->
+                    Box(Modifier.weight(weights[index]).padding(8.dp), contentAlignment = if (right) Alignment.CenterEnd else Alignment.CenterStart) { cell(row, index) }
+                }
+            }
+        }
     }
 }

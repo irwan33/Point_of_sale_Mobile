@@ -277,6 +277,40 @@ data class DashboardKpis(
 )
 
 @Serializable
+data class IngredientUnit(val id: String = "", val name: String = "", val conversionFactor: Double = 0.0)
+
+@Serializable
+data class Ingredient(
+    val id: String = "",
+    val name: String = "",
+    val baseUnit: String = "",
+    val costPerBaseUnit: Double = 0.0,
+    val minCostPerBaseUnit: Double? = null,
+    val maxCostPerBaseUnit: Double? = null,
+    val minStock: Double = 0.0,
+    val currentStock: Double = 0.0,
+    val reservedStock: Double = 0.0,
+    val available: Double = 0.0,
+    val status: String = "",
+    val statusLabel: String = "",
+    val units: List<IngredientUnit> = emptyList(),
+)
+
+@Serializable
+data class StockMovement(
+    val id: String = "",
+    val ingredientName: String = "",
+    val baseUnit: String = "",
+    val typeLabel: String = "",
+    val quantity: Double = 0.0,
+    val isPhysical: Boolean = true,
+    val reference: String = "",
+    val reason: String = "",
+    val actorName: String = "",
+    val createdAt: String = "",
+)
+
+@Serializable
 data class LowIngredient(
     val id: String = "",
     val name: String = "",

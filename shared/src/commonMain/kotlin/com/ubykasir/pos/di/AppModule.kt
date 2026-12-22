@@ -48,5 +48,6 @@ fun appModule(platform: PlatformDeps) = module {
     factory { OrdersViewModel(get(), get()) }
     factory { (orderNo: String) -> OrderDetailViewModel(orderNo, get(), get(), get()) }
     factory { KdsViewModel(get(), get(), get()) }
+    factory { com.ubykasir.pos.ui.inventory.InventoryViewModel(get(), get(), get()) }
     factory { (staff: StaffDto) -> com.ubykasir.pos.ui.reports.ReportsViewModel(staff, get(), get(), get()) }
 }
