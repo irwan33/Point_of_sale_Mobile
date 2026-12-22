@@ -48,6 +48,13 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Keputusan pemilik: lint vital tidak dijalankan pada build rilis karena crash di alat lint
+    // (NoClassDefFoundError AWT saat analisis AndroidManifest.xml di macOS), bukan karena temuan di kode.
+    // shortcut: aktifkan lagi (hapus blok ini) setelah AGP/lint versi baru tidak crash.
+    lint {
+        checkReleaseBuilds = false
+    }
 }
 
 dependencies {
