@@ -154,7 +154,7 @@ fun ReceiptView(data: ReceiptResponse) {
         DashedRule()
         MonoRow("Subtotal", formatIDR(order.subtotal))
         if (order.discountAmount > 0) MonoRow("Diskon", "− ${formatIDR(order.discountAmount)}")
-        if (order.serviceAmount > 0) MonoRow("Layanan", formatIDR(order.serviceAmount))
+        if (order.serviceAmount > 0) MonoRow(if (order.type == "ONLINE") "Service fee" else "Layanan", formatIDR(order.serviceAmount))
         if (order.taxAmount > 0) MonoRow("Pajak", formatIDR(order.taxAmount))
         if (order.roundingAmount != 0.0) MonoRow("Pembulatan", formatIDR(order.roundingAmount))
         Box(Modifier.padding(top = 4.dp).fillMaxWidth().drawBehind {

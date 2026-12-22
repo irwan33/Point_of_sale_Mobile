@@ -13,7 +13,13 @@ data class OrderTotalsInput(
     val serviceRate: Double,
     val taxRate: Double,
     val rounding: Double,
+    /** Service fee online food yang diisi kasir; bila ada, menggantikan service toko dan tidak dikenai pajak. */
+    val serviceFee: ServiceFee? = null,
 )
+
+/** type: AMOUNT (Rp) atau PERCENT (% dari subtotal setelah diskon); sama dengan ServiceFee di packages/shared. */
+@kotlinx.serialization.Serializable
+data class ServiceFee(val type: String, val value: Double)
 
 data class OrderTotals(
     val subtotal: Double,
@@ -41,8 +47,13 @@ fun computeOrderTotals(input: OrderTotalsInput): OrderTotals {
     val subtotal = max(0.0, input.subtotal)
     val discountAmount = jsRound((subtotal * input.discountPercent) / 100)
     val netSubtotal = subtotal - discountAmount
-    val serviceAmount = jsRound((netSubtotal * input.serviceRate) / 100)
-    val taxAmount = jsRound(((netSubtotal + serviceAmount) * input.taxRate) / 100)
+    val fee = input.serviceFee
+    val serviceAmount = if (fee != null) {
+        jsRound(if (fee.type == "PERCENT") (netSubtotal * fee.value) / 100 else fee.value)
+    } else {
+        jsRound((netSubtotal * input.serviceRate) / 100)
+    }
+    val taxAmount = jsRound(((netSubtotal + (if (fee != null) 0.0 else serviceAmount)) * input.taxRate) / 100)
     val beforeRounding = netSubtotal + serviceAmount + taxAmount
     val total = roundTo(beforeRounding, input.rounding)
     val roundingAmount = total - beforeRounding

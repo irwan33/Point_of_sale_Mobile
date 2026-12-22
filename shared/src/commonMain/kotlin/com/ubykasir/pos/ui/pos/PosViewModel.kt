@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.ubykasir.pos.core.model.Domain
 import com.ubykasir.pos.core.money.OrderTotals
 import com.ubykasir.pos.core.money.OrderTotalsInput
+import com.ubykasir.pos.core.money.ServiceFee
 import com.ubykasir.pos.core.money.applyDiscountInput
 import com.ubykasir.pos.core.money.cartSubtotal
 import com.ubykasir.pos.core.money.computeOrderTotals
@@ -92,6 +93,9 @@ data class PosState(
     val note: String = "",
     val discountPercent: Double = 0.0,
     val discountInput: String = "0",
+    /** Service fee online food: AMOUNT (Rp) atau PERCENT; isian kosong = 0. */
+    val serviceFeeType: String = "PERCENT",
+    val serviceFeeInput: String = "",
     val paymentOpen: Boolean = false,
     val orderOpen: Boolean = false,
     val paymentMethod: String = "CASH",
@@ -219,9 +223,19 @@ class PosViewModel(
                 serviceRate = settings?.serviceRate ?: 0.0,
                 taxRate = settings?.taxRate ?: 0.0,
                 rounding = settings?.rounding ?: 0.0,
+                serviceFee = serviceFee(s),
             ),
         )
     }
+
+    /** Online food: service toko diganti fee yang diisi kasir (kosong = Rp0), sama dengan server; gugur pada komplimen. */
+    fun serviceFee(s: PosState = _state.value): ServiceFee? {
+        if (s.orderType != "ONLINE" || s.isCompliment) return null
+        val value = s.serviceFeeInput.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
+        return ServiceFee(s.serviceFeeType, value.coerceIn(0.0, if (s.serviceFeeType == "PERCENT") 100.0 else 1_000_000_000_000.0))
+    }
+    fun setServiceFeeInput(value: String) = _state.update { it.copy(serviceFeeInput = value) }
+    fun setServiceFeeType(type: String) = _state.update { it.copy(serviceFeeType = type) }
 
     fun orderContextLabel(): String {
         val s = _state.value
@@ -311,7 +325,7 @@ class PosViewModel(
     }
 
     fun clearOrder() {
-        _state.update { it.copy(cart = emptyList(), discountPercent = 0.0, discountInput = "0", note = "") }
+        _state.update { it.copy(cart = emptyList(), discountPercent = 0.0, discountInput = "0", serviceFeeInput = "", note = "") }
         toasts.show("Order dikosongkan.")
     }
 
@@ -373,6 +387,7 @@ class PosViewModel(
                         onlinePlatform = if (s.orderType == "ONLINE") s.onlinePlatform else null,
                         note = s.note,
                         discountPercent = s.discountPercent,
+                        serviceFee = serviceFee(s),
                         paymentMethod = s.paymentMethod,
                         complimentReason = if (s.isCompliment) s.complimentReason.trim() else null,
                         lines = lines(),
@@ -381,7 +396,7 @@ class PosViewModel(
                 _state.update {
                     it.copy(
                         creating = false, confirmedOrder = result.order, paymentOpen = false, orderOpen = false, cart = emptyList(),
-                        discountInput = "0", discountPercent = 0.0, note = "", tableId = "", orderType = "DINE_IN",
+                        discountInput = "0", discountPercent = 0.0, serviceFeeInput = "", note = "", tableId = "", orderType = "DINE_IN",
                         paymentMethod = "CASH", complimentReason = "", idempotencyKey = createPosOrderKey(),
                     )
                 }
@@ -419,7 +434,7 @@ class PosViewModel(
                     idempotencyKey = s.idempotencyKey, type = s.orderType,
                     tableId = if (s.orderType == "DINE_IN") s.tableId else null,
                     onlinePlatform = if (s.orderType == "ONLINE") s.onlinePlatform else null,
-                    note = s.note, discountPercent = s.discountPercent, paymentMethod = s.paymentMethod,
+                    note = s.note, discountPercent = s.discountPercent, serviceFee = serviceFee(s), paymentMethod = s.paymentMethod,
                     complimentReason = if (s.isCompliment) s.complimentReason.trim() else null,
                     offlineAt = order.createdAt, lines = lines(),
                 ),
@@ -428,7 +443,7 @@ class PosViewModel(
         _state.update {
             it.copy(
                 creating = false, confirmedOrder = order, paymentOpen = false, orderOpen = false, cart = emptyList(),
-                discountInput = "0", discountPercent = 0.0, note = "", tableId = "", orderType = "DINE_IN",
+                discountInput = "0", discountPercent = 0.0, serviceFeeInput = "", note = "", tableId = "", orderType = "DINE_IN",
                 paymentMethod = "CASH", complimentReason = "", idempotencyKey = createPosOrderKey(),
             )
         }
