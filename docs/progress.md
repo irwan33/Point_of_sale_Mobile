@@ -267,3 +267,11 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 ## Merge ke main (c7f64ef)
 - Atas permintaan pemilik: `feat/kmp-app` (57 commit) di-merge `--no-ff` ke main 59610ea dan di-push. Tanpa konflik; tree hasil merge identik dengan `feat/kmp-app` yang lulus gerbang terakhir (79 tes, 0 gagal; iOS kompilasi lulus).
 - Masih menunggu pemilik: tes printer sungguhan, pemilih file native, proyek Xcode iOS dan push iOS (APNs), keystore rilis, ganti kata sandi demo.
+
+## Tahap 4.14: Upload gambar produk (commit 0ae651f)
+- Permintaan pemilik: ganti URL gambar dengan upload, di mobile dan web (server: repo web branch `feat/product-image-upload`).
+- Android: `rememberImagePicker` expect/actual memakai pemilih foto bawaan (`PickVisualMedia`, tanpa izin penyimpanan), `ImageDecoder` (ikut orientasi EXIF) mengecilkan ke 1024 px, JPEG 85% berlatar putih. `activity-compose` (sudah dipakai androidApp, versi sama) ditambahkan ke shared androidMain; tanpa paket baru.
+- `ApiClient.request` menerima body `jpeg`; `PosApi.uploadProductImage`; `ProductsViewModel.uploadImage` mengisi form yang terbuka dan menahan tombol simpan selama unggah. Image loader coil memetakan path relatif `/api/v1/media/...` ke `https://ubykasir.com`.
+- Tes: 80 lulus, 0 gagal (ViewModel 34). Tes baru `productImageUploadFillsOpenFormAndShowsErrors`. iOS: kompilasi lulus.
+- Bukti emulator HP: form "Produk baru" menampilkan "Gambar (opsional)" dengan tombol "Pilih gambar"; mengetuknya membuka PhotoPickerActivity Android; ditutup dengan Back lalu Batal, tidak ada data tersimpan.
+- Belum diuji: unggah sungguhan (endpoint belum di produksi). iOS: tombol belum berfungsi (shortcut, menunggu proyek Xcode). Android 8.x: orientasi EXIF diabaikan.
