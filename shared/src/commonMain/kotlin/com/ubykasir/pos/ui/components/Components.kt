@@ -483,7 +483,7 @@ fun UnderlineTabs(items: List<TabItem>, value: String, onChange: (String) -> Uni
 
 private fun Modifier.matchParentWidth() = this.then(Modifier.fillMaxWidth())
 
-/** Switch packages/ui: 30x17, ungu saat aktif. */
+/** Switch packages/ui: 30x17, ungu saat aktif. `label` = aria-label web: hanya untuk pembaca layar, tidak ditampilkan. */
 @Composable
 fun PosSwitch(checked: Boolean, onChange: (Boolean) -> Unit, label: String? = null, enabled: Boolean = true) {
     Row(
@@ -494,7 +494,6 @@ fun PosSwitch(checked: Boolean, onChange: (Boolean) -> Unit, label: String? = nu
         Box(Modifier.size(30.dp, 17.dp).clip(CircleShape).background(if (checked) Lv.action else Color(0xFFDCD6F2)).padding(2.dp), contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart) {
             Box(Modifier.size(13.dp).clip(CircleShape).background(Color.White))
         }
-        label?.let { T(it, 11) }
     }
 }
 

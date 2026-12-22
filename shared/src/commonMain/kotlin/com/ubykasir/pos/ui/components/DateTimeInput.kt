@@ -37,7 +37,8 @@ private fun PickerField(value: String, placeholder: String, enabled: Boolean, la
 @Composable
 fun DateInput(value: String, onChange: (String) -> Unit, max: LocalDate? = null, modifier: Modifier = Modifier.fillMaxWidth(), placeholder: String = "Pilih tanggal") {
     val picker = rememberNativePicker()
-    PickerField(value, placeholder, true, "Pilih tanggal", modifier) {
+    // Tampilan "1 Des 2026"; nilai yang disimpan tetap YYYY-MM-DD.
+    PickerField(com.ubykasir.pos.core.format.formatDisplayDate(value), placeholder, true, "Pilih tanggal", modifier) {
         picker.pickDate(parsePickerDate(value) ?: todayLocal(), max) { onChange(it.toString()) }
     }
 }

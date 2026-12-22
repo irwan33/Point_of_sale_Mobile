@@ -221,7 +221,6 @@ private fun HoursTab(vm: SettingsViewModel, state: SettingsState, store: StoreDt
                 when (column) {
                     0 -> T(DAY_LABELS[row], 11, weight = FontWeight.Bold)
                     1 -> PosSwitch(hour.isOpen, { vm.setHour(row, hour.copy(isOpen = it)) }, label = "Buka ${DAY_LABELS[row]}")
-                    // shortcut: jam diketik HH:MM (web: input type=time); pemilih jam native bila pemilik meminta.
                     2 -> TimeInput(hour.openTime, { vm.setHour(row, hour.copy(openTime = it)) }, enabled = hour.isOpen, placeholder = "08:00")
                     else -> TimeInput(hour.closeTime, { vm.setHour(row, hour.copy(closeTime = it)) }, enabled = hour.isOpen, placeholder = "22:00")
                 }
