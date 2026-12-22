@@ -179,3 +179,18 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Format uang/persen laporan sama dengan web: `financeMoney` ("(Rp 2.500)" untuk negatif, Math.round), `financePercent` (1 desimal, koma), `financePeriodRange`, `formatDisplayDate` ("5 Des 2026").
 - Penyimpangan: ekspor Excel/PDF membuka Finance web (generator berkas belum ada di aplikasi); tanggal diketik YYYY-MM-DD. Subhalaman Finance (Beban, Pembelian, Utang, Modal & Prive, Kas Fisik, Aset Tetap, Audit Biaya, Tutup Periode) masih dibuka di peramban lewat tombolnya.
 - Tes: 63 lulus, 0 gagal (Format 8, ViewModel 21, AppModule 1, Query 3, Data 9, Money 13, Domain 3, EscPos 4, PrintService 1). Tes baru `financeStatementFormatsMatchWeb`, `financePeriodsAndDisplayDate` (gagal kompilasi lebih dulu) dan `financeQuerySendsAsOfOnlyWithBalanceFeature`.
+
+## Tahap 4.7: Subhalaman Finance native (commit 6fbe00d..dab1a9f)
+- 6fbe00d Beban Operasional: filter periode/kategori, kartu total per kategori, tambah beban (bilangan bulat > 0), void (Manajer hanya <= 7 hari), Belanja bahan hanya untuk paket tanpa Pembelian.
+- f5cb396 Pencocokan Kas Fisik: catat, sesuaikan selisih (Pemilik), void penyesuaian, void pencocokan.
+- 6bec9b2 Penutupan Periode: tutup bulan (alasan lewati CashCount/pesanan pending dikirim hanya bila diisi), buka kembali dengan alasan dan PIN OWNER 4 digit.
+- ea93739 Audit Biaya Bahan: ringkasan anomali, bahan tanpa batas biaya, rekonsiliasi replay, movement per bahan, produk tanpa resep, pesanan HPP 0, dry-run backfill HPP (hanya baca).
+- ef90afb Aset Tetap: aset baru (sumber dana kas/utang/setoran pemilik, pinjaman wajib bila utang), void; hanya Pemilik yang menulis.
+- de45177 Modal & Prive: total setoran/prive, terapkan saldo awal persediaan (sekali), setoran/prive, void.
+- 148e82a Utang Bank / Leasing: pinjaman baru, bayar (pinjaman atau per angsuran), ubah jadwal angsuran (total pokok harus sama dengan pokok), void.
+- dab1a9f Pembelian Stok: filter, kartu ringkasan, pembelian multi-item dengan konfirmasi harga menyimpang (>3x atau <1/3 rata-rata), bayar, refund, void, supplier baru. Tautan `/app/finance/<sub>` dari layar lain (mis. langkah onboarding "Catat biaya operasional") kini membuka subhalaman native.
+- Keputusan desain: `CashGuard` meniru confirmNegativeCash web (cek kas hari ini lewat /reports/financial; gagal muat atau paket tanpa Neraca = lanjut) dan juga dipakai untuk konfirmasi harga menyimpang; dialog "Konfirmasi" menggantikan window.confirm. Subhalaman dibuka di dalam tab Finance (`FinanceHost`), tombol "Kembali ke Laporan" kembali ke laporan.
+- Penyimpangan: tanggal diketik YYYY-MM-DD (belum ada pemilih tanggal native); toFixed(2) rasio harga memakai pembulatan setengah ke atas (beda hanya di tepi x.xx5, ditandai `shortcut:`).
+- Tes: 72 lulus, 0 gagal (ViewModel 30, Format 8, Money 13, Data 9, Query 3, Domain 3, EscPos 4, PrintService 1, AppModule 1). Tes baru per subhalaman: `expensesCreateConfirmsNegativeCashAndVoids`, `cashCountsActionsFollowRolesAndSendWebBodies`, `periodCloseSendsOptionalSkipsAndReopenNeedsPin`, `costAuditSelectsFirstIngredientAndFormatsLikeWeb`, `fixedAssetsValidateFundingAndSendWebBodies`, `equityTotalsOpeningBalanceAndPriveCashGuard`, `loansCreatePayScheduleAndVoidMatchWeb`, `purchasesValidateConfirmDeviationAndSendWebBodies` (masing-masing gagal kompilasi lebih dulu); `financeSubpageLinksOpenNativeFinanceTab` ditulis setelah kode.
+- Dua ekspektasi tes saya yang salah dikoreksi agar sesuai web, bukan dilonggarkan: Tutup Periode web mempertahankan bulan setelah simpan; Math.round(-512.5) = -512 di JS.
+- Menunggu pemilik: uji tampilan di emulator butuh login email pemilik; pemilih tanggal/berkas native.
