@@ -40,7 +40,10 @@ private enum class AccountMode { PICKER }
 
 @Composable
 fun App() {
-    setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context).components { add(KtorNetworkFetcherFactory()) }.build() }
+    setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context).components {
+            add(coil3.map.Mapper<String, String> { data, _ -> com.ubykasir.pos.data.ApiConfig.imageUrl(data) })
+            add(KtorNetworkFetcherFactory())
+        }.build() }
     LavenderTheme {
         // Edge-to-edge: keyboard tidak mengecilkan jendela, jadi isi diberi padding setinggi keyboard.
         Box(Modifier.fillMaxSize().background(Lv.canvas).imePadding()) {

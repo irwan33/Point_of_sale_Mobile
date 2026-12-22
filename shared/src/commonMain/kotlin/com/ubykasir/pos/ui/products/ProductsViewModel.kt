@@ -42,6 +42,7 @@ data class ProductForm(
 data class RecipeRow(val ingredientId: String, val quantity: String)
 
 data class ProductsState(
+    val imageUploading: Boolean = false,
     val newOpen: Boolean = false,
     val categoryOpen: Boolean = false,
     val categoryName: String = "",
@@ -136,8 +137,23 @@ class ProductsViewModel(
     }
     fun closeNew() = _state.update { it.copy(newOpen = false) }
     fun setProductForm(form: ProductForm) = _state.update { it.copy(productForm = form) }
+
+    /** Unggah JPEG dari pemilih foto; hasilnya masuk ke form yang sedang terbuka (edit atau produk baru). */
+    fun uploadImage(jpeg: ByteArray) {
+        viewModelScope.launch {
+            _state.update { it.copy(imageUploading = true) }
+            try {
+                val url = api.uploadProductImage(jpeg)
+                _state.update { s -> if (s.editProduct != null) s.copy(editForm = s.editForm.copy(imageUrl = url)) else s.copy(productForm = s.productForm.copy(imageUrl = url)) }
+            } catch (error: Exception) {
+                toasts.show(apiErrorMessage(error), ToastTone.ERROR)
+            } finally {
+                _state.update { it.copy(imageUploading = false) }
+            }
+        }
+    }
     fun canCreate(): Boolean = _state.value.run {
-        !saving && productForm.name.isNotEmpty() && productForm.categoryId.isNotEmpty() && jsNumber(productForm.price) > 0 && !(manualHpp() && !validQty(productForm.stockQty))
+        !saving && !imageUploading && productForm.name.isNotEmpty() && productForm.categoryId.isNotEmpty() && jsNumber(productForm.price) > 0 && !(manualHpp() && !validQty(productForm.stockQty))
     }
     fun createProduct() {
         if (!canCreate()) return
@@ -176,7 +192,7 @@ class ProductsViewModel(
     fun closeEdit() = _state.update { it.copy(editProduct = null) }
     fun setEditForm(form: ProductForm) = _state.update { it.copy(editForm = form) }
     fun canEdit(): Boolean = _state.value.run {
-        !saving && editForm.name.isNotEmpty() && editForm.categoryId.isNotEmpty() && jsNumber(editForm.price) > 0 &&
+        !saving && !imageUploading && editForm.name.isNotEmpty() && editForm.categoryId.isNotEmpty() && jsNumber(editForm.price) > 0 &&
             !(editForm.costPrice.isNotEmpty() && !(jsNumber(editForm.costPrice) >= 0)) && validQty(editForm.stockQty)
     }
     fun saveEdit() {

@@ -51,6 +51,7 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.firebase.messaging)
+            implementation(libs.androidx.activity.compose) // pemilih foto bawaan (PickVisualMedia)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

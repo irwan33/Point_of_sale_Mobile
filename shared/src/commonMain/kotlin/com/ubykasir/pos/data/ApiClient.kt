@@ -29,6 +29,9 @@ object ApiConfig {
     const val CENTRAL_BASE_URL = "https://$BASE_DOMAIN/api/v1"
 
     fun tenantBaseUrl(slug: String) = "https://$slug.$BASE_DOMAIN/api/v1"
+
+    /** Gambar yang diunggah disimpan server sebagai path relatif (/api/v1/media/...); domain utama menyajikannya. */
+    fun imageUrl(url: String) = if (url.startsWith("/")) "https://$BASE_DOMAIN$url" else url
 }
 
 /** Sama dengan ApiError di apps/web/lib/api.ts. */
@@ -62,6 +65,7 @@ class ApiClient(engine: HttpClientEngine, private val session: Session) {
         authenticated: Boolean = true,
         slug: String? = null,
         token: String? = null,
+        jpeg: ByteArray? = null,
     ): ApiResult<T> {
         val tenantSlug = slug ?: session.tenantSlug.value
             ?: throw ApiException("NO_TENANT", "Toko belum dipilih.", 0)
@@ -74,6 +78,10 @@ class ApiClient(engine: HttpClientEngine, private val session: Session) {
                 if (body != null) {
                     contentType(ContentType.Application.Json)
                     setBody(body)
+                }
+                if (jpeg != null) {
+                    contentType(ContentType.Image.JPEG)
+                    setBody(jpeg)
                 }
             }
         } catch (error: CancellationException) {

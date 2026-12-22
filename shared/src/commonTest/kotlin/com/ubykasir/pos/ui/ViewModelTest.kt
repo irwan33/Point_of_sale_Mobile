@@ -1383,6 +1383,29 @@ class ViewModelTest {
     }
 
     @Test
+    fun productImageUploadFillsOpenFormAndShowsErrors() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("POST /products/images") { """{"imageUrl":"/api/v1/media/products/t1/a.jpg"}""" }
+        val vm = ProductsViewModel(api, toasts, invalidations, now)
+        vm.openNew()
+        vm.uploadImage(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()))
+        runCurrent()
+        val sent = requests.last { it.url.encodedPath.endsWith("/products/images") }
+        assertEquals("image/jpeg", sent.body.contentType.toString())
+        assertEquals("/api/v1/media/products/t1/a.jpg", vm.state.value.productForm.imageUrl)
+        assertFalse(vm.state.value.imageUploading)
+        assertEquals("https://ubykasir.com/api/v1/media/products/t1/a.jpg", com.ubykasir.pos.data.ApiConfig.imageUrl(vm.state.value.productForm.imageUrl))
+        assertEquals("https://cdn.example/x.png", com.ubykasir.pos.data.ApiConfig.imageUrl("https://cdn.example/x.png"))
+
+        route("POST /products/images", HttpStatusCode.BadRequest) { """{"success":false,"error":{"code":"BAD_REQUEST","message":"Ukuran gambar maksimal 2 MB."}}""" }
+        vm.uploadImage(byteArrayOf(1))
+        runCurrent()
+        assertEquals("Ukuran gambar maksimal 2 MB.", shown.last().message)
+        assertEquals("/api/v1/media/products/t1/a.jpg", vm.state.value.productForm.imageUrl)
+    }
+
+    @Test
     fun homeVariantCountsOnboardingAndConfirm() = runTest {
         val now = setup()
         session.signIn("kopisore", "jwt-1")

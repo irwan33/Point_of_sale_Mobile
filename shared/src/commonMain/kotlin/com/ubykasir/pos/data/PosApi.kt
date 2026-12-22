@@ -134,6 +134,10 @@ class PosApi(private val client: ApiClient) {
     suspend fun onboardingExpenses(): ExpenseListResponse = client.get("/expenses?limit=1")
     suspend fun onboardingIngredients(): List<IngredientSummary> = client.get("/ingredients?limit=100&active=true")
 
+    /** JPEG yang sudah dikecilkan di perangkat; mengembalikan imageUrl untuk form produk. */
+    suspend fun uploadProductImage(jpeg: ByteArray): String =
+        client.request(HttpMethod.Post, "/products/images", ProductImageUpload.serializer(), jpeg = jpeg).data.imageUrl
+
     suspend fun serviceRequests(): List<DashboardServiceRequest> = client.get("/service-requests?status=PENDING&limit=50")
 
     suspend fun registerPushToken(token: String, platform: String) {

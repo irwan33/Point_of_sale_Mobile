@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -188,7 +189,7 @@ private fun ProductCard(vm: ProductsViewModel, p: ProductDto, hpp: Boolean, manu
 }
 
 @Composable
-private fun ProductFields(form: ProductForm, set: (ProductForm) -> Unit, categories: List<CategoryRef>, manual: Boolean) {
+private fun ProductFields(form: ProductForm, set: (ProductForm) -> Unit, categories: List<CategoryRef>, manual: Boolean, uploading: Boolean, onImage: (ByteArray) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Field("Nama produk") { TextInput(form.name, { set(form.copy(name = it)) }) }
         TwoColumns(
@@ -196,7 +197,17 @@ private fun ProductFields(form: ProductForm, set: (ProductForm) -> Unit, categor
             { Field("Kategori") { SelectField(form.categoryId, { set(form.copy(categoryId = it)) }, categories.map { it.id to it.name }) } },
         )
         Field("Deskripsi") { TextInput(form.description, { set(form.copy(description = it)) }) }
-        Field("URL gambar (opsional)") { TextInput(form.imageUrl, { set(form.copy(imageUrl = it)) }, "https://...") }
+        Field("Gambar (opsional)", hint = "JPG, PNG, atau WebP; dikecilkan otomatis") {
+            val pick = com.ubykasir.pos.ui.components.rememberImagePicker(onImage)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (form.imageUrl.isNotEmpty()) coil3.compose.AsyncImage(
+                    form.imageUrl, "Gambar produk", Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).border(1.dp, Lv.line, RoundedCornerShape(10.dp)),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                )
+                PosButton(if (uploading) "Mengunggah..." else if (form.imageUrl.isEmpty()) "Pilih gambar" else "Ganti gambar", pick, size = ButtonSize.SM, variant = ButtonVariant.SOFT, enabled = !uploading)
+                if (form.imageUrl.isNotEmpty() && !uploading) PosButton("Hapus", { set(form.copy(imageUrl = "")) }, size = ButtonSize.SM, variant = ButtonVariant.GHOST)
+            }
+        }
         if (manual) {
             Field("HPP per porsi (opsional)", hint = "Modal bahan per porsi; dipakai Laba Rugi") { NumberInput(form.costPrice, { set(form.copy(costPrice = it)) }) }
             Field("QTY dijual", hint = "Stok produk; berkurang tiap terjual, kosong atau 0 = habis") { NumberInput(form.stockQty, { set(form.copy(stockQty = it)) }) }
@@ -223,13 +234,13 @@ private fun ProductModals(vm: ProductsViewModel) {
         }
     }
     if (state.newOpen) PosModal(vm::closeNew, "Produk baru", maxWidth = 384.dp, footer = { ModalActions(vm::closeNew, vm::createProduct, "Buat produk", vm.canCreate()) }) {
-        ProductFields(state.productForm, vm::setProductForm, categories, manual)
+        ProductFields(state.productForm, vm::setProductForm, categories, manual, state.imageUploading, vm::uploadImage)
     }
     state.editProduct?.let { product ->
         PosModal(
             vm::closeEdit, "Edit ${product.name}", "Mengubah HPP tidak mengubah HPP pesanan yang sudah dikonfirmasi.", maxWidth = 384.dp,
             footer = { ModalActions(vm::closeEdit, vm::saveEdit, if (state.saving) "Menyimpan..." else "Simpan", vm.canEdit()) },
-        ) { ProductFields(state.editForm, vm::setEditForm, categories, manual) }
+        ) { ProductFields(state.editForm, vm::setEditForm, categories, manual, state.imageUploading, vm::uploadImage) }
     }
     state.deleteProduct?.let { product ->
         PosModal(
