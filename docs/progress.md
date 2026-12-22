@@ -235,3 +235,13 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Belum diuji: printer fisik (emulator tanpa Bluetooth), termasuk beberapa printer sekaligus. iOS: kompilasi lulus.
 - Temuan lain: tombol Komplimen di Kasir tidak muncul karena dimatikan di Pengaturan > Pembayaran dan pajak untuk Kopi Sore; perilakunya sama dengan web, jadi tidak diubah.
 - Temuan lain: menu tidak muncul saat QR meja dipindai karena URL QR tanpa subdomain toko; diperbaiki di server (repo web, commit 8061fdb, belum di-deploy).
+
+## Tahap 4.12: Bunyi dan banner panggilan pelayan (commit 7035c58)
+- Permintaan pemilik: bunyi dan notifikasi saat pelanggan menekan "Panggil pelayan" atau "Minta bill" di menu QR meja. Sebelumnya tidak ada bunyi di web maupun aplikasi; panggilan hanya terlihat di Beranda (diperbarui tiap 15 detik) dan Meja & QR (tidak diperbarui otomatis).
+- Keputusan pemilik: banner dan bunyi di dalam aplikasi (tanpa notifikasi sistem Android); untuk semua peran kecuali Dapur.
+- Cara kerja: shell memuat `GET /service-requests?status=PENDING` tiap 10 detik bila peran bukan KITCHEN dan toko punya fitur `qr`. Panggilan yang belum pernah terlihat di perangkat memicu bunyi sekali (Android: nada notifikasi bawaan, ikut volume dan mode senyap; iOS: suara sistem 1007). Banner merah muda di atas semua halaman: "Meja 01 · Panggil pelayan", "Sejak 19.17", tombol "Selesai dilayani" (`POST /service-requests/:id/serve`); lebih dari 3 panggilan ditampilkan "+N permintaan lain di Meja & QR".
+- Tanpa perubahan server dan tanpa paket baru.
+- Tes: 78 lulus, 0 gagal (AppModule 1, Data 9, Domain 3, EscPos 4, Format 9, KitchenPrint 3, Money 13, PrintService 1, Query 3, ViewModel 32). Tes baru `serviceCallsSoundOnlyForNewCallsAndServe`: Dapur dan toko tanpa QR tidak dipantau, bunyi hanya untuk panggilan baru, Selesai dilayani memuat ulang daftar, panggilan berikutnya terlihat setelah 10 detik. iOS: kompilasi lulus.
+- Bukti: terpasang di emulator HP dan tablet, berjalan tanpa crash; tanpa panggilan, banner tidak tampil.
+- Belum diuji: panggilan sungguhan. Membuat panggilan berarti menulis data di produksi, dan toko sedang Tutup (server menolak panggilan saat toko tutup). Perlu dicoba pemilik saat toko buka.
+- Batasan: hanya saat aplikasi terbuka di layar; aplikasi tertutup atau di latar belakang tidak berbunyi (butuh push notification dari server). Web staf tetap tanpa bunyi.
