@@ -75,6 +75,9 @@ fun ProductsScreen(staff: StaffDto, vm: ProductsViewModel) {
     val entitlementsState by vm.entitlements.state.collectAsState()
     vm.categories.state.collectAsState().value
     vm.state.collectAsState().value
+    // State dibaca di tingkat ini (bukan hanya di dalam BoxWithConstraints) agar daftar ikut diperbarui setelah Simpan.
+    entitlementsState.data
+    productsState.data
     val hpp = vm.hppEnabled()
     val manual = vm.manualHpp()
     val products = vm.visibleProducts()

@@ -1335,6 +1335,36 @@ class ViewModelTest {
     }
 
     @Test
+    fun posOnlineServiceFeeReplacesStoreServiceAndIsSent() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /store") { """{"name":"Kopi Sore","settings":{"serviceRate":5,"taxRate":10}}""" }
+        route("POST /orders") { """{"order":{"orderNo":"POS-9"},"duplicate":false}""" }
+        val vm = PosViewModel(null, api, toasts, invalidations, now)
+        backgroundScope.launch { vm.store.state.collect {} }
+        runCurrent()
+        vm.addLine(latte, emptyList(), 1, "")
+        assertEquals(23_100.0, vm.totals().total) // takeaway: service toko 5% + pajak
+        vm.setOrderType("ONLINE")
+        assertEquals(22_000.0, vm.totals().total) // fee kosong = Rp0, service toko tidak dihitung
+        vm.setServiceFeeInput("10")
+        assertEquals(24_000.0, vm.totals().total) // 20.000 + pajak 2.000 + fee 10% 2.000
+        vm.setServiceFeeType("AMOUNT")
+        vm.setServiceFeeInput("3000")
+        assertEquals(25_000.0, vm.totals().total)
+        vm.createOrder(false)
+        runCurrent()
+        val body = requests.last { it.method == HttpMethod.Post }.json()
+        assertEquals("""{"type":"AMOUNT","value":3000.0}""", body["serviceFee"].toString())
+        assertEquals("", vm.state.value.serviceFeeInput)
+        assertNull(vm.serviceFee()) // reset ke dine-in
+
+        vm.setOrderType("ONLINE")
+        vm.setPaymentMethod("COMPLIMENT")
+        assertNull(vm.serviceFee())
+    }
+
+    @Test
     fun posOfflineQueuesOrderPrintsLocallyAndSyncsWithSameKey() = runTest {
         val now = setup()
         session.signIn("kopisore", "jwt-1")
@@ -1499,6 +1529,25 @@ class ViewModelTest {
         none.syncPush(watch = true)
         runCurrent()
         assertEquals(1, bodies("/devices/push-token").size)
+    }
+
+    @Test
+    fun productEditRefreshesListAfterSave() = runTest {
+        val now = setup()
+        session.signIn("anf", "jwt-1")
+        var name = "Lama"
+        route("GET /products") { """[{"id":"p1","name":"$name","price":20000,"costPrice":12000,"hpp":12000,"stockQty":100,"isActive":true,"category":{"id":"c1","name":"Paket"}}]""" }
+        route("GET /entitlements") { """{"features":{"inv":false,"hpp":false}}""" }
+        route("PATCH /products/p1") { name = "Baru"; """{"id":"p1"}""" }
+        val vm = ProductsViewModel(api, toasts, invalidations, now)
+        backgroundScope.launch { vm.products.state.collect {} }
+        backgroundScope.launch { vm.entitlements.state.collect {} }
+        runCurrent()
+        vm.openEdit(vm.visibleProducts()[0])
+        vm.setEditForm(vm.state.value.editForm.copy(name = "Baru"))
+        vm.saveEdit()
+        runCurrent()
+        assertEquals("Baru", vm.visibleProducts()[0].name)
     }
 
     @Test

@@ -6,6 +6,17 @@ import kotlin.test.assertTrue
 
 // Semua harapan berasal dari MoneyFixtures (keluaran money.ts asli), bukan dihitung ulang di sini.
 class MoneyTest {
+    // Angka sama dengan money.test.ts "computeOrderTotals with online service fee" (lulus di TS).
+    @Test
+    fun onlineServiceFeeReplacesStoreServiceAndIsUntaxed() {
+        fun t(fee: ServiceFee, discount: Double, rounding: Double) = computeOrderTotals(
+            OrderTotalsInput(subtotal = 100_000.0, discountPercent = discount, serviceRate = 5.0, taxRate = 11.0, rounding = rounding, serviceFee = fee),
+        )
+        assertEquals(OrderTotals(100_000.0, 0.0, 10_000.0, 11_000.0, 0.0, 121_000.0), t(ServiceFee("PERCENT", 10.0), 0.0, 0.0))
+        assertEquals(OrderTotals(100_000.0, 10_000.0, 5_000.0, 9_900.0, 100.0, 105_000.0), t(ServiceFee("AMOUNT", 5_000.0), 10.0, 500.0))
+        assertEquals(111_000.0, t(ServiceFee("AMOUNT", 0.0), 0.0, 0.0).total)
+    }
+
     @Test
     fun computeOrderTotalsMatchesWeb() {
         MoneyFixtures.totals.forEachIndexed { index, (input, expected) ->

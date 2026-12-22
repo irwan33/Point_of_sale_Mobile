@@ -273,7 +273,7 @@ private fun ColumnScope.PhoneLayout(vm: PosViewModel, staff: StaffDto) {
             }
         }
     }
-    val totals = vm.totals()
+    val totals = vm.totals(state)
     Row(
         Modifier.padding(top = 8.dp).fillMaxWidth().liftShadow(CircleShape).clip(CircleShape).background(Lv.actionGradient)
             .clickable(role = Role.Button) { vm.setOrderOpen(true) }.padding(horizontal = 20.dp, vertical = 14.dp),
@@ -352,7 +352,7 @@ private fun CheckoutButton(vm: PosViewModel, label: String, size: Int, padding: 
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
     ) {
         T(label, size, Color.White, FontWeight.SemiBold)
-        Mono(formatIDR(vm.totals().total), size, Color.White, FontWeight.SemiBold)
+        Mono(formatIDR(vm.totals(state).total), size, Color.White, FontWeight.SemiBold)
     }
 }
 
@@ -593,7 +593,7 @@ private fun PaymentModal(vm: PosViewModel, addTo: String?) {
     val state by vm.state.collectAsState()
     val storeState by vm.store.state.collectAsState()
     val settings = storeState.data?.settings
-    val totals = vm.totals()
+    val totals = vm.totals(state)
     val methods = vm.availablePaymentMethods()
     BoxWithConstraints {
         val phone = maxWidth < 768.dp
@@ -617,7 +617,9 @@ private fun PaymentModal(vm: PosViewModel, addTo: String?) {
                 SummaryRow("Total item", "${state.itemCount} item")
                 SummaryRow("Subtotal", formatIDR(totals.subtotal))
                 SummaryRow(if (state.isCompliment) "Komplimen (100%)" else "Diskon (${jsNumberString(state.discountPercent)}%)", "- ${formatIDR(totals.discountAmount)}")
-                if ((settings?.serviceRate ?: 0.0) > 0) SummaryRow("Layanan (${jsNumberString(settings!!.serviceRate)}%)", formatIDR(totals.serviceAmount))
+                val fee = vm.serviceFee(state)
+                if (fee != null) SummaryRow(if (fee.type == "PERCENT") "Service fee (${jsNumberString(fee.value)}%)" else "Service fee", formatIDR(totals.serviceAmount))
+                else if (state.orderType != "ONLINE" && (settings?.serviceRate ?: 0.0) > 0) SummaryRow("Layanan (${jsNumberString(settings!!.serviceRate)}%)", formatIDR(totals.serviceAmount))
                 if ((settings?.taxRate ?: 0.0) > 0) SummaryRow("${settings!!.taxName.ifEmpty { "Pajak" }} (${jsNumberString(settings.taxRate)}%)", formatIDR(totals.taxAmount))
                 if (totals.roundingAmount != 0.0) SummaryRow("Pembulatan", formatIDR(totals.roundingAmount))
                 Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(1.dp).background(Lv.line))
@@ -638,6 +640,22 @@ private fun PaymentModal(vm: PosViewModel, addTo: String?) {
                         )
                     }
                     PosButton("Diskon %", vm::applyDiscount, variant = ButtonVariant.SOFT, height = 40.dp)
+                }
+                if (vm.serviceFee(state) != null) {
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        SoftField("M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6", Modifier.weight(1f)) {
+                            T("Service fee", 13, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                            BasicTextField(
+                                state.serviceFeeInput, vm::setServiceFeeInput, singleLine = true, cursorBrush = SolidColor(Lv.action),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                textStyle = TextStyle(color = Lv.ink, fontSize = fs(14), fontFamily = FontFamily.Monospace, textAlign = TextAlign.End),
+                                modifier = Modifier.width(96.dp).semantics { contentDescription = "Service fee" },
+                            )
+                        }
+                        listOf("AMOUNT" to "Rp", "PERCENT" to "%").forEach { (type, label) ->
+                            PosButton(label, { vm.setServiceFeeType(type) }, variant = if (state.serviceFeeType == type) ButtonVariant.DARK else ButtonVariant.SOFT, height = 40.dp)
+                        }
+                    }
                 }
                 SoftField("M4 6h16M4 11h10M4 16h7M15 19l5-5-2-2-5 5v2z", Modifier.padding(top = 8.dp).fillMaxWidth()) {
                     Box(Modifier.weight(1f)) {

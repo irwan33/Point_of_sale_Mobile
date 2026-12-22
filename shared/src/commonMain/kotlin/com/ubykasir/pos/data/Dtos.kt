@@ -665,6 +665,7 @@ data class CreateOrderBody(
     val onlinePlatform: String? = null,
     val note: String,
     val discountPercent: Double,
+    val serviceFee: com.ubykasir.pos.core.money.ServiceFee? = null,
     val paymentMethod: String,
     val complimentReason: String? = null,
     /** Jam penjualan di perangkat; hanya untuk pesanan dari antrean offline. */
