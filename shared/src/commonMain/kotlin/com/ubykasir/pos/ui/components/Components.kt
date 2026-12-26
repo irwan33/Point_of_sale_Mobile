@@ -164,14 +164,14 @@ enum class BadgeTone(val bg: Color, val fg: Color, val border: Color?) {
 }
 
 @Composable
-fun Badge(text: String, tone: BadgeTone = BadgeTone.DEFAULT, modifier: Modifier = Modifier) {
+fun Badge(text: String, tone: BadgeTone = BadgeTone.DEFAULT, modifier: Modifier = Modifier, maxLines: Int = 1) {
     Box(
         modifier
             .clip(CircleShape)
             .background(tone.bg)
             .then(if (tone.border != null) Modifier.border(1.dp, tone.border, CircleShape) else Modifier)
             .padding(horizontal = 10.dp, vertical = 4.dp),
-    ) { T(text, 9, tone.fg, FontWeight.Bold, maxLines = 1, lineHeight = 1f) }
+    ) { T(text, 9, tone.fg, FontWeight.Bold, maxLines = maxLines, lineHeight = 1f) }
 }
 
 private val CardShape = RoundedCornerShape(16.dp)
