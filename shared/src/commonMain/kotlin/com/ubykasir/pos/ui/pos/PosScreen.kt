@@ -119,7 +119,8 @@ fun PosScreen(staff: StaffDto, vm: PosViewModel, nav: ShellNav, addTo: String?) 
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isPhone = maxWidth < 768.dp
-        val lg = maxWidth >= 1024.dp
+        // Landscape di bawah 1024dp (mis. Galaxy Tab A9 ±1000x600dp) juga berdampingan: susun atas-bawah membuat katalog tergencet.
+        val lg = maxWidth >= 1024.dp || maxWidth > maxHeight
         val error = storeState.error ?: productsState.error
         Column(Modifier.fillMaxSize().padding(mainPadding(maxWidth))) {
             when {
