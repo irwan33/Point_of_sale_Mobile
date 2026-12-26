@@ -136,8 +136,10 @@ private fun ProductTable(vm: ProductsViewModel, products: List<ProductDto>, hpp:
         add("status" to ("Status" to false))
         add("aksi" to ("" to true))
     }
-    val weights = columns.map { (key) -> when { key == "produk" -> 1.8f; key == "aksi" -> if (hpp) 2.4f else 1.6f; key.startsWith("ch:") -> 0.7f; key == "status" -> 1.8f; else -> 1f } }
-    DataTable(columns.map { it.second }, weights, products.size) { row, column ->
+    val weights = columns.map { (key) -> when { key == "produk" -> 1.8f; key.startsWith("ch:") -> 0.7f; key == "status" -> 1.5f; key == "hpp" -> 1.3f; else -> 1f } }
+    // Kolom aksi selebar tombolnya (Resep, Edit, Hapus) agar tidak terpotong di tablet 7 inci (1024dp).
+    val widths = columns.map { (key) -> if (key == "aksi") (if (hpp) 232.dp else 156.dp) else null }
+    DataTable(columns.map { it.second }, weights, products.size, widths) { row, column ->
         val p = products[row]
         when (val key = columns[column].first) {
             "produk" -> Column {
@@ -150,7 +152,7 @@ private fun ProductTable(vm: ProductsViewModel, products: List<ProductDto>, hpp:
             "margin" -> T(marginText(p), 11)
             "kapasitas" -> T(capacityText(p), 11)
             "pembatas" -> T(p.limitingIngredient?.ingredientName ?: "-", 11)
-            "status" -> Badge(statusLabel(p.stockStatus), statusTone(p.stockStatus))
+            "status" -> Badge(statusLabel(p.stockStatus), statusTone(p.stockStatus), maxLines = 2) // "Setup belum lengkap" tidak muat 1 baris di 1024dp
             "aksi" -> Actions(vm, p, hpp, manual)
             else -> ChannelSwitch(vm, p, key.removePrefix("ch:"))
         }

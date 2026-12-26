@@ -119,7 +119,10 @@ fun PosScreen(staff: StaffDto, vm: PosViewModel, nav: ShellNav, addTo: String?) 
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isPhone = maxWidth < 768.dp
-        val lg = maxWidth >= 1024.dp
+        // Landscape di bawah 1024dp (mis. Galaxy Tab A9 ±1000x600dp) juga berdampingan: susun atas-bawah membuat katalog tergencet.
+        val lg = maxWidth >= 1024.dp || maxWidth > maxHeight
+        // Tablet kecil (Tab A9, 7 inci ±1000dp): card dan Order detail diperkecil; tablet besar (1280dp) tetap.
+        val small = lg && maxWidth < 1200.dp
         val error = storeState.error ?: productsState.error
         Column(Modifier.fillMaxSize().padding(mainPadding(maxWidth))) {
             when {
@@ -130,7 +133,7 @@ fun PosScreen(staff: StaffDto, vm: PosViewModel, nav: ShellNav, addTo: String?) 
                 }
                 else -> {
                     if (addTo != null) AddBanner(addTo, addTarget.data?.let { listOfNotNull(it.tableName, it.customerName).filter { s -> s.isNotEmpty() }.joinToString(" · ") }) { nav.openOrder(addTo) }
-                    if (isPhone) PhoneLayout(vm, staff) else TabletLayout(vm, staff, lg, addTo, addTarget.data?.tableName)
+                    if (isPhone) PhoneLayout(vm, staff) else TabletLayout(vm, staff, lg, small, addTo, addTarget.data?.tableName)
                 }
             }
         }
@@ -216,13 +219,13 @@ private fun SearchRow(vm: PosViewModel, height: Int, textSize: Int, shapeRadius:
 }
 
 @Composable
-private fun AddButton(product: ProductDto, vm: PosViewModel) {
+private fun AddButton(product: ProductDto, vm: PosViewModel, size: Int = 40) {
     val out = product.stockStatus == "OUT"
     Box(
-        Modifier.size(40.dp).clip(CircleShape).background(Lv.planBg).clickable(enabled = !out, role = Role.Button) { vm.openProduct(product) }
+        Modifier.size(size.dp).clip(CircleShape).background(Lv.planBg).clickable(enabled = !out, role = Role.Button) { vm.openProduct(product) }
             .semantics { contentDescription = "Tambah ${product.name}" },
         contentAlignment = Alignment.Center,
-    ) { T("+", 22, Lv.action, lineHeight = 1f) }
+    ) { T("+", if (size < 40) 18 else 22, Lv.action, lineHeight = 1f) }
 }
 
 @Composable
@@ -413,13 +416,13 @@ private fun OrderTypeControls(vm: PosViewModel, staff: StaffDto, compact: Boolea
 }
 
 @Composable
-private fun ColumnScope.TabletLayout(vm: PosViewModel, staff: StaffDto, lg: Boolean, addTo: String?, addTargetTable: String?) {
-    val catalog = @Composable { m: Modifier -> Catalog(vm, m) }
-    val panel = @Composable { m: Modifier -> OrderPanel(vm, staff, addTo, addTargetTable, m) }
+private fun ColumnScope.TabletLayout(vm: PosViewModel, staff: StaffDto, lg: Boolean, small: Boolean, addTo: String?, addTargetTable: String?) {
+    val catalog = @Composable { m: Modifier -> Catalog(vm, m, small) }
+    val panel = @Composable { m: Modifier -> OrderPanel(vm, staff, addTo, addTargetTable, m, small) }
     if (lg) {
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             catalog(Modifier.weight(1f).fillMaxHeight())
-            panel(Modifier.width(380.dp))
+            panel(Modifier.width(if (small) 300.dp else 380.dp))
         }
     } else {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -433,11 +436,11 @@ private fun ColumnScope.TabletLayout(vm: PosViewModel, staff: StaffDto, lg: Bool
 }
 
 @Composable
-private fun Catalog(vm: PosViewModel, modifier: Modifier) {
+private fun Catalog(vm: PosViewModel, modifier: Modifier, small: Boolean = false) {
     vm.products.state.collectAsState().value // berlangganan agar daftar ikut diperbarui saat produk berubah
     val visible = vm.visibleProducts()
     BoxWithConstraints(modifier) {
-        val columns = if (maxWidth >= 1280.dp - 380.dp - 64.dp) 3 else 2
+        val columns = if (small || maxWidth >= 1280.dp - 380.dp - 64.dp) 3 else 2
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 CategoryChips(vm, 14, Modifier.weight(1f))
@@ -459,17 +462,17 @@ private fun Catalog(vm: PosViewModel, modifier: Modifier) {
                         val shape = RoundedCornerShape(16.dp)
                         Column(
                             Modifier.fillMaxWidth().alpha(if (out) 0.6f else 1f).softShadow(shape).clip(shape).background(Lv.surface).border(1.dp, Lv.line, shape)
-                                .clickable(enabled = !out) { vm.openProduct(product) }.padding(12.dp),
+                                .clickable(enabled = !out) { vm.openProduct(product) }.padding(if (small) 8.dp else 12.dp),
                         ) {
-                            Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f)) {
+                            Box(Modifier.fillMaxWidth().aspectRatio(if (small) 16f / 10f else 4f / 3f)) {
                                 ProductImage(product.imageUrl, Modifier.fillMaxSize())
                                 if (badge.isNotEmpty()) T(badge, 11, Lv.low, FontWeight.Bold, Modifier.align(Alignment.TopEnd).padding(8.dp).clip(CircleShape).background(Color.White).padding(horizontal = 8.dp, vertical = 2.dp))
                             }
-                            T(product.name, 16, weight = FontWeight.SemiBold, maxLines = 2, lineHeight = 1.375f, modifier = Modifier.padding(top = 12.dp))
-                            T(meta, 12, Lv.muted, modifier = Modifier.padding(top = 2.dp))
-                            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Mono(formatIDR(product.price), 14, Lv.action, FontWeight.SemiBold)
-                                AddButton(product, vm)
+                            T(product.name, if (small) 13 else 16, weight = FontWeight.SemiBold, maxLines = 2, lineHeight = 1.375f, modifier = Modifier.padding(top = if (small) 8.dp else 12.dp))
+                            T(meta, if (small) 11 else 12, Lv.muted, modifier = Modifier.padding(top = 2.dp))
+                            Row(Modifier.fillMaxWidth().padding(top = if (small) 6.dp else 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Mono(formatIDR(product.price), if (small) 12 else 14, Lv.action, FontWeight.SemiBold)
+                                AddButton(product, vm, if (small) 32 else 40)
                             }
                         }
                     }
@@ -480,15 +483,15 @@ private fun Catalog(vm: PosViewModel, modifier: Modifier) {
 }
 
 @Composable
-private fun OrderPanel(vm: PosViewModel, staff: StaffDto, addTo: String?, addTargetTable: String?, modifier: Modifier) {
+private fun OrderPanel(vm: PosViewModel, staff: StaffDto, addTo: String?, addTargetTable: String?, modifier: Modifier, small: Boolean = false) {
     val state by vm.state.collectAsState()
     val tables by vm.tables.state.collectAsState()
     val shape = RoundedCornerShape(16.dp)
     val tableName = tables.data.orEmpty().filter { it.isActive }.firstOrNull { it.id == state.tableId }?.name
-    Column(modifier.softShadow(shape).clip(shape).background(Lv.surface).padding(20.dp)) {
+    Column(modifier.softShadow(shape).clip(shape).background(Lv.surface).padding(if (small) 14.dp else 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                T("Order detail", 20, weight = FontWeight.Bold, letterSpacing = (-0.025).em)
+                T("Order detail", if (small) 16 else 20, weight = FontWeight.Bold, letterSpacing = (-0.025).em)
                 val context = if (addTo != null) {
                     "Item tambahan · ${addTargetTable ?: "#$addTo"}"
                 } else {
@@ -517,22 +520,22 @@ private fun OrderPanel(vm: PosViewModel, staff: StaffDto, addTo: String?, addTar
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.cart.size, key = { state.cart[it].key }) { index ->
                         val line = state.cart[index]
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Lv.canvas).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(6.dp)).background(Lv.surface)) {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Lv.canvas).padding(if (small) 6.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(if (small) 8.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(if (small) 36.dp else 44.dp).clip(RoundedCornerShape(6.dp)).background(Lv.surface)) {
                                 if (line.imageUrl.isNotEmpty()) AsyncImage(line.imageUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                             }
                             Column(Modifier.weight(1f)) {
-                                T(line.name, 14, weight = FontWeight.SemiBold, maxLines = 1)
-                                LineExtra(line, 11)
-                                Mono(formatIDR(line.unitPrice * line.quantity), 12)
+                                T(line.name, if (small) 12 else 14, weight = FontWeight.SemiBold, maxLines = 1)
+                                LineExtra(line, if (small) 10 else 11)
+                                Mono(formatIDR(line.unitPrice * line.quantity), if (small) 11 else 12)
                             }
-                            QtyControls(vm, index, line, 28, 15, 13)
+                            if (small) QtyControls(vm, index, line, 24, 13, 12) else QtyControls(vm, index, line, 28, 15, 13)
                         }
                     }
                 }
             }
         }
-        CheckoutButton(vm, if (vm.mergeTarget() != null) "Tambah Pesanan" else "Lanjut ke pembayaran", 15, PaddingValues(horizontal = 20.dp, vertical = 14.dp), Modifier.padding(top = 12.dp))
+        CheckoutButton(vm, if (vm.mergeTarget() != null) "Tambah Pesanan" else "Lanjut ke pembayaran", if (small) 13 else 15, if (small) PaddingValues(horizontal = 14.dp, vertical = 10.dp) else PaddingValues(horizontal = 20.dp, vertical = 14.dp), Modifier.padding(top = if (small) 8.dp else 12.dp))
     }
 }
 

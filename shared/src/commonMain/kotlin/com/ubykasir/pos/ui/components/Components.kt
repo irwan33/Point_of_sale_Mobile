@@ -164,14 +164,14 @@ enum class BadgeTone(val bg: Color, val fg: Color, val border: Color?) {
 }
 
 @Composable
-fun Badge(text: String, tone: BadgeTone = BadgeTone.DEFAULT, modifier: Modifier = Modifier) {
+fun Badge(text: String, tone: BadgeTone = BadgeTone.DEFAULT, modifier: Modifier = Modifier, maxLines: Int = 1) {
     Box(
         modifier
             .clip(CircleShape)
             .background(tone.bg)
             .then(if (tone.border != null) Modifier.border(1.dp, tone.border, CircleShape) else Modifier)
             .padding(horizontal = 10.dp, vertical = 4.dp),
-    ) { T(text, 9, tone.fg, FontWeight.Bold, maxLines = 1, lineHeight = 1f) }
+    ) { T(text, 9, tone.fg, FontWeight.Bold, maxLines = maxLines, lineHeight = 1f) }
 }
 
 private val CardShape = RoundedCornerShape(16.dp)
@@ -552,18 +552,20 @@ fun PageHeader(title: String, description: String? = null, modifier: Modifier = 
 
 /** Table/Th/Td @pos/ui dengan sel bebas (tombol, badge). `right` meratakan kolom ke kanan. */
 @Composable
-fun DataTable(headers: List<Pair<String, Boolean>>, weights: List<Float>, rows: Int, cell: @Composable (row: Int, column: Int) -> Unit) {
+// widths: lebar tetap per kolom (null = pakai weight), untuk kolom tombol yang tidak boleh terpotong di layar sempit.
+fun DataTable(headers: List<Pair<String, Boolean>>, weights: List<Float>, rows: Int, widths: List<Dp?> = emptyList(), cell: @Composable (row: Int, column: Int) -> Unit) {
+    fun RowScope.size(index: Int) = widths.getOrNull(index)?.let { Modifier.width(it) } ?: Modifier.weight(weights[index])
     val line = Modifier.drawBehind { drawLine(Lv.line, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx()) }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().then(line)) {
             headers.forEachIndexed { index, (label, right) ->
-                T(label, 10, Lv.muted, FontWeight.SemiBold, Modifier.weight(weights[index]).padding(8.dp), align = if (right) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Start, maxLines = 1)
+                T(label, 10, Lv.muted, FontWeight.SemiBold, size(index).padding(8.dp), align = if (right) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Start, maxLines = 1)
             }
         }
         repeat(rows) { row ->
             Row(Modifier.fillMaxWidth().then(line), verticalAlignment = Alignment.CenterVertically) {
                 headers.forEachIndexed { index, (_, right) ->
-                    Box(Modifier.weight(weights[index]).padding(8.dp), contentAlignment = if (right) Alignment.CenterEnd else Alignment.CenterStart) { cell(row, index) }
+                    Box(size(index).padding(8.dp), contentAlignment = if (right) Alignment.CenterEnd else Alignment.CenterStart) { cell(row, index) }
                 }
             }
         }
