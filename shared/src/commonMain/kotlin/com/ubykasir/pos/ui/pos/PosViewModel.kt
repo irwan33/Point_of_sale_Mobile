@@ -266,11 +266,10 @@ class PosViewModel(
     }
     fun setOnlinePlatform(value: String) = _state.update { it.copy(onlinePlatform = value) }
     fun setNote(value: String) = _state.update { it.copy(note = value) }
-    fun setDiscountInput(value: String) = _state.update { it.copy(discountInput = value) }
-    fun applyDiscount() = _state.update {
-        val next = applyDiscountInput(it.discountInput)
-        it.copy(discountPercent = next, discountInput = discountText(next))
-    }
+    // Diskon berlaku saat diketik (sama dengan web pos/page.tsx); dijepit 0-100.
+    fun setDiscountInput(value: String) = _state.update { it.copy(discountInput = value, discountPercent = applyDiscountInput(value)) }
+    /** Saat kolom diskon ditinggalkan: tampilkan nilai yang dipakai. */
+    fun normalizeDiscountInput() = _state.update { it.copy(discountInput = discountText(it.discountPercent)) }
     fun setOrderOpen(open: Boolean) = _state.update { it.copy(orderOpen = open) }
     fun setPaymentOpen(open: Boolean) = _state.update { it.copy(paymentOpen = open) }
     fun setPaymentMethod(value: String) = _state.update { it.copy(paymentMethod = value) }

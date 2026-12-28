@@ -1335,6 +1335,42 @@ class ViewModelTest {
     }
 
     @Test
+    fun posDiscountAppliesWhileTypingAndIsSent() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /store") { """{"name":"Kopi Sore","settings":{"serviceRate":0,"taxRate":0}}""" }
+        route("POST /orders") { """{"order":{"orderNo":"POS-10"},"duplicate":false}""" }
+        val vm = PosViewModel(null, api, toasts, invalidations, now)
+        backgroundScope.launch { vm.store.state.collect {} }
+        runCurrent()
+        vm.addLine(latte, emptyList(), 1, "")
+
+        // Tanpa tombol: angka yang diketik langsung berlaku (sama dengan web).
+        vm.setDiscountInput("10")
+        assertEquals(10.0, vm.state.value.discountPercent)
+        assertEquals(2_000.0, vm.totals().discountAmount)
+        assertEquals(18_000.0, vm.totals().total)
+        vm.setDiscountInput("150")
+        assertEquals(100.0, vm.state.value.discountPercent)
+        vm.normalizeDiscountInput()
+        assertEquals("100", vm.state.value.discountInput)
+        vm.setDiscountInput("-5")
+        assertEquals(0.0, vm.state.value.discountPercent)
+        vm.setDiscountInput("")
+        assertEquals(0.0, vm.state.value.discountPercent)
+        vm.normalizeDiscountInput()
+        assertEquals("0", vm.state.value.discountInput)
+
+        vm.setDiscountInput("12.5")
+        vm.createOrder(false)
+        runCurrent()
+        val body = requests.last { it.method == HttpMethod.Post }.json()
+        assertEquals("12.5", body["discountPercent"].toString())
+        assertEquals(0.0, vm.state.value.discountPercent)
+        assertEquals("0", vm.state.value.discountInput)
+    }
+
+    @Test
     fun posOnlineServiceFeeReplacesStoreServiceAndIsSent() = runTest {
         val now = setup()
         session.signIn("kopisore", "jwt-1")

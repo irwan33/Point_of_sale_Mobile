@@ -95,7 +95,7 @@ fun cartSubtotal(lines: List<Pair<Double, Int>>): Double =
 // Bentuk yang bisa dihasilkan input type=number di peramban: angka desimal dengan eksponen opsional.
 private val NUMBER_INPUT = Regex("^[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?$")
 
-/** Tombol "Diskon %" Kasir: `Math.max(0, Math.min(100, Number(input) || 0))` (pos/page.tsx). */
+/** Kolom diskon Kasir: `Math.max(0, Math.min(100, Number(input) || 0))` (pos/page.tsx). */
 fun applyDiscountInput(input: String): Double {
     val parsed = if (NUMBER_INPUT.matches(input)) input.toDouble() else 0.0
     return max(0.0, kotlin.math.min(100.0, if (parsed.isNaN()) 0.0 else parsed))

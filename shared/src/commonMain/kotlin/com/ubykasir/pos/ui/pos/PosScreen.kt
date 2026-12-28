@@ -39,6 +39,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -639,10 +640,10 @@ private fun PaymentModal(vm: PosViewModel, addTo: String?) {
                             state.discountInput, vm::setDiscountInput, singleLine = true, cursorBrush = SolidColor(Lv.action),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             textStyle = TextStyle(color = Lv.ink, fontSize = fs(14), fontFamily = FontFamily.Monospace, textAlign = TextAlign.End),
-                            modifier = Modifier.width(64.dp).semantics { contentDescription = "Diskon persen" },
+                            modifier = Modifier.width(64.dp).semantics { contentDescription = "Diskon persen" }
+                                .onFocusChanged { if (!it.isFocused) vm.normalizeDiscountInput() },
                         )
                     }
-                    PosButton("Diskon %", vm::applyDiscount, variant = ButtonVariant.SOFT, height = 40.dp)
                 }
                 if (vm.serviceFee(state) != null) {
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
