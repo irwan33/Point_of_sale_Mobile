@@ -123,7 +123,19 @@ data class Entitlements(
 data class CategoryRef(val id: String = "", val name: String = "")
 
 @Serializable
-data class ModifierDto(val id: String = "", val name: String = "", val price: Double = 0.0, val isActive: Boolean = true)
+data class ModifierDto(
+    val id: String = "",
+    val name: String = "",
+    val price: Double = 0.0,
+    val isActive: Boolean = true,
+    /** P-010: null = tanpa grup (bagian "Tambahan"); field baru, server lama tidak mengirimnya. */
+    val groupId: String? = null,
+    val sortOrder: Int = 0,
+)
+
+/** Grup pilihan P-010: wajib = minSelect >= 1. */
+@Serializable
+data class ModifierGroupDto(val id: String = "", val name: String = "", val minSelect: Int = 0, val maxSelect: Int = 1, val sortOrder: Int = 0)
 
 @Serializable
 data class ProductDto(
@@ -138,6 +150,9 @@ data class ProductDto(
     val stockQty: Int? = null,
     val publishedChannels: Map<String, Boolean> = emptyMap(),
     val modifiers: List<ModifierDto> = emptyList(),
+    val modifierGroups: List<ModifierGroupDto> = emptyList(),
+    /** Grup wajib kekurangan pilihan aktif: produk tidak bisa dijual ("Pilihan menu belum lengkap"). */
+    val modifiersIncomplete: Boolean = false,
     val capacity: Double? = null,
     val stockStatus: String = "",
     val recipe: List<RecipeLine> = emptyList(),
@@ -154,7 +169,17 @@ data class RecipeLine(val ingredientId: String = "", val quantity: Double = 0.0)
 data class LimitingIngredient(val ingredientName: String = "")
 
 @Serializable
-data class OrderItemModifierDto(val id: String = "", val modifierId: String? = null, val name: String = "", val price: Double = 0.0)
+data class OrderItemModifierDto(val id: String = "", val modifierId: String? = null, val name: String = "", val price: Double = 0.0, val groupName: String? = null)
+
+/** apps/web/lib/modifier-picker.ts modifierLabels: "Sambal: SP, P" per grup, tanpa grup (baris lama) = prefix + nama. */
+fun modifierLabels(modifiers: List<OrderItemModifierDto>, ungroupedPrefix: String = ""): List<String> {
+    val labels = mutableListOf<Pair<String?, MutableList<String>>>()
+    modifiers.forEach { m ->
+        val group = m.groupName?.takeIf { it.isNotEmpty() }
+        labels.firstOrNull { group != null && it.first == group }?.second?.add(m.name) ?: labels.add(group to mutableListOf(m.name))
+    }
+    return labels.map { (group, names) -> if (group != null) "$group: ${names.joinToString(", ")}" else ungroupedPrefix + names.first() }
+}
 
 @Serializable
 data class OrderItemDto(

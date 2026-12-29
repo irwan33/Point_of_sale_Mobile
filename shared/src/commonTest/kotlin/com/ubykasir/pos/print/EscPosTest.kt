@@ -6,6 +6,7 @@ import com.ubykasir.pos.data.ClosingRow
 import com.ubykasir.pos.data.DailyClosing
 import com.ubykasir.pos.data.OrderDto
 import com.ubykasir.pos.data.OrderItemDto
+import com.ubykasir.pos.data.OrderItemModifierDto
 import com.ubykasir.pos.data.ReceiptResponse
 import com.ubykasir.pos.data.ReceiptSettings
 import com.ubykasir.pos.data.ReceiptStore
@@ -80,6 +81,34 @@ class EscPosTest {
         assertEquals("  Catatan: matang ??", lines[steak + 1])
         assertEquals(r("1x Teh", "Rp5.000"), lines[steak + 2])
         assertEquals(1, lines.count { "Catatan" in it })
+    }
+
+    @Test
+    fun orderReceiptGroupsChoicesUnderItemIncludingZeroPrice() {
+        val mods = listOf(
+            OrderItemModifierDto(name = "Black pepper", groupName = "Saus steak"),
+            OrderItemModifierDto(name = "SP", groupName = "Sambal"),
+            OrderItemModifierDto(name = "P", groupName = "Sambal"),
+            OrderItemModifierDto(name = "Upgrade saus", price = 7_000.0),
+        )
+        val data = ReceiptResponse(
+            order = OrderDto(
+                orderNo = "KS-0044", createdAt = "2026-12-10T06:30:00Z", typeLabel = "Bawa pulang",
+                items = listOf(OrderItemDto(id = "1", name = "Steak", quantity = 2, lineTotal = 174_000.0, note = "matang", modifiers = mods)),
+                subtotal = 174_000.0, total = 174_000.0, paymentStatusLabel = "Lunas",
+            ),
+            store = ReceiptStore(name = "Steak Pak", address = "", city = "", phone = ""),
+            receipt = null,
+        )
+        val lines = receiptLines(data, TimeZone.UTC).map { it.text }
+        val steak = lines.indexOf(r("2x Steak", "Rp174.000"))
+        assertEquals(
+            listOf("  Saus steak: Black pepper", "  Sambal: SP, P", "  + Upgrade saus", "  Catatan: matang"),
+            lines.subList(steak + 1, steak + 5),
+        )
+        val ticket = kitchenLines("Dapur", data.order, data.order.items, TimeZone.UTC).map { it.text }
+        val item = ticket.indexOf("2x Steak")
+        assertEquals(listOf("  Saus steak: Black pepper", "  Sambal: SP, P", "  + Upgrade saus"), ticket.subList(item + 1, item + 4))
     }
 
     @Test
