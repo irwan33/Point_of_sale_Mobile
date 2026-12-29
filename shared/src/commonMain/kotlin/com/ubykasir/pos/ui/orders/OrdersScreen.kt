@@ -293,6 +293,7 @@ private fun OrderPanel(staff: StaffDto, orderNo: String, nav: ShellNav) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(Lv.line))
             if (order.discountAmount > 0) MoneyLine("Diskon", "- ${formatIDR(order.discountAmount)}")
             if (order.serviceAmount + order.taxAmount > 0) MoneyLine("Layanan & pajak", formatIDR(order.serviceAmount + order.taxAmount))
+            if (order.shippingAmount > 0) MoneyLine("Ongkir", formatIDR(order.shippingAmount))
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 T("Total", 16, weight = FontWeight.SemiBold)
                 T(formatIDR(order.total), 24, Lv.action, FontWeight.Bold)

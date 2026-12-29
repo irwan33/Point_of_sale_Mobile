@@ -5,12 +5,14 @@ import androidx.lifecycle.viewModelScope
 import com.ubykasir.pos.core.model.Domain
 import com.ubykasir.pos.core.money.OrderTotals
 import com.ubykasir.pos.core.money.OrderTotalsInput
+import com.ubykasir.pos.core.money.SHIPPING_AMOUNT_MESSAGE
 import com.ubykasir.pos.core.money.ServiceFee
 import com.ubykasir.pos.core.money.applyDiscountInput
 import com.ubykasir.pos.core.money.cartSubtotal
 import com.ubykasir.pos.core.money.computeOrderTotals
 import com.ubykasir.pos.core.money.discountText
 import com.ubykasir.pos.core.money.lineUnitPrice
+import com.ubykasir.pos.core.money.parseShippingInput
 import com.ubykasir.pos.data.ApiException
 import com.ubykasir.pos.data.CreateOrderBody
 import kotlin.time.Instant
@@ -164,6 +166,8 @@ data class PosState(
     /** Service fee online food: AMOUNT (Rp) atau PERCENT; isian kosong = 0. */
     val serviceFeeType: String = "PERCENT",
     val serviceFeeInput: String = "",
+    /** Isian "Ongkir (Rp)" untuk Delivery; kosong = 0. */
+    val shippingInput: String = "",
     val paymentOpen: Boolean = false,
     val orderOpen: Boolean = false,
     val paymentMethod: String = "CASH",
@@ -295,9 +299,21 @@ class PosViewModel(
                 taxRate = settings?.taxRate ?: 0.0,
                 rounding = settings?.rounding ?: 0.0,
                 serviceFee = serviceFee(s),
+                shippingAmount = if (shippingError(s) == null) shippingAmount(s) ?: 0.0 else 0.0,
             ),
         )
     }
+
+    /** Ongkir hanya untuk pesanan Delivery baru (bukan tambah item); null = isian tidak sah. */
+    fun shippingAmount(s: PosState = _state.value): Double? =
+        if (addTo == null && s.orderType == "DELIVERY") parseShippingInput(s.shippingInput) else 0.0
+
+    /** Sama dengan server: isian tidak sah atau komplimen berongkir memblokir konfirmasi, bukan dibulatkan diam-diam. */
+    fun shippingError(s: PosState = _state.value): String? {
+        val amount = shippingAmount(s) ?: return SHIPPING_AMOUNT_MESSAGE
+        return if (s.isCompliment && amount > 0) "Komplimen tidak memakai ongkir" else null
+    }
+    fun setShippingInput(value: String) = _state.update { it.copy(shippingInput = value) }
 
     /** Online food: service toko diganti fee yang diisi kasir (kosong = Rp0), sama dengan server; gugur pada komplimen. */
     fun serviceFee(s: PosState = _state.value): ServiceFee? {
@@ -328,7 +344,7 @@ class PosViewModel(
 
     // Detail order
     fun setOrderType(value: String) {
-        _state.update { it.copy(orderType = value) }
+        _state.update { it.copy(orderType = value, shippingInput = "") }
         tableOpenOrders.reset()
     }
     fun setTable(id: String) {
@@ -430,7 +446,7 @@ class PosViewModel(
     }
 
     fun clearOrder() {
-        _state.update { it.copy(cart = emptyList(), discountPercent = 0.0, discountInput = "0", serviceFeeInput = "", note = "") }
+        _state.update { it.copy(cart = emptyList(), discountPercent = 0.0, discountInput = "0", serviceFeeInput = "", shippingInput = "", note = "") }
         toasts.show("Order dikosongkan.")
     }
 
@@ -481,6 +497,10 @@ class PosViewModel(
     fun createOrder(isPhone: Boolean) {
         val s = _state.value
         if (s.creating) return
+        shippingError(s)?.let { message ->
+            toasts.show(message, ToastTone.ERROR)
+            return
+        }
         _state.update { it.copy(creating = true) }
         viewModelScope.launch {
             try {
@@ -493,6 +513,7 @@ class PosViewModel(
                         note = s.note,
                         discountPercent = s.discountPercent,
                         serviceFee = serviceFee(s),
+                        shippingAmount = shippingAmount(s) ?: 0.0,
                         paymentMethod = s.paymentMethod,
                         complimentReason = if (s.isCompliment) s.complimentReason.trim() else null,
                         lines = lines(),
@@ -501,7 +522,7 @@ class PosViewModel(
                 _state.update {
                     it.copy(
                         creating = false, confirmedOrder = result.order, paymentOpen = false, orderOpen = false, cart = emptyList(),
-                        discountInput = "0", discountPercent = 0.0, serviceFeeInput = "", note = "", tableId = "", orderType = "DINE_IN",
+                        discountInput = "0", discountPercent = 0.0, serviceFeeInput = "", shippingInput = "", note = "", tableId = "", orderType = "DINE_IN",
                         paymentMethod = "CASH", complimentReason = "", idempotencyKey = createPosOrderKey(),
                     )
                 }
@@ -539,7 +560,7 @@ class PosViewModel(
                     idempotencyKey = s.idempotencyKey, type = s.orderType,
                     tableId = if (s.orderType == "DINE_IN") s.tableId else null,
                     onlinePlatform = if (s.orderType == "ONLINE") s.onlinePlatform else null,
-                    note = s.note, discountPercent = s.discountPercent, serviceFee = serviceFee(s), paymentMethod = s.paymentMethod,
+                    note = s.note, discountPercent = s.discountPercent, serviceFee = serviceFee(s), shippingAmount = shippingAmount(s) ?: 0.0, paymentMethod = s.paymentMethod,
                     complimentReason = if (s.isCompliment) s.complimentReason.trim() else null,
                     offlineAt = order.createdAt, lines = lines(),
                 ),
@@ -548,7 +569,7 @@ class PosViewModel(
         _state.update {
             it.copy(
                 creating = false, confirmedOrder = order, paymentOpen = false, orderOpen = false, cart = emptyList(),
-                discountInput = "0", discountPercent = 0.0, serviceFeeInput = "", note = "", tableId = "", orderType = "DINE_IN",
+                discountInput = "0", discountPercent = 0.0, serviceFeeInput = "", shippingInput = "", note = "", tableId = "", orderType = "DINE_IN",
                 paymentMethod = "CASH", complimentReason = "", idempotencyKey = createPosOrderKey(),
             )
         }
@@ -576,6 +597,7 @@ class PosViewModel(
             tableName = tables.value.data?.firstOrNull { it.id == s.tableId && s.orderType == "DINE_IN" }?.name,
             note = s.note, subtotal = totals.subtotal, discountPercent = if (s.isCompliment) 100.0 else s.discountPercent,
             discountAmount = totals.discountAmount, serviceAmount = totals.serviceAmount, taxAmount = totals.taxAmount,
+            shippingAmount = shippingAmount(s) ?: 0.0,
             roundingAmount = totals.roundingAmount, total = totals.total, status = "CONFIRMED",
             paymentStatus = paid, paymentStatusLabel = Domain.PAYMENT_STATUS_LABELS[paid].orEmpty(),
             paymentMethod = method, paymentMethodLabel = method?.let { Domain.PAYMENT_METHOD_LABELS[it] },

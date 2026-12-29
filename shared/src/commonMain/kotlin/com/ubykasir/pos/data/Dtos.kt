@@ -237,6 +237,8 @@ data class OrderDto(
     val discountAmount: Double = 0.0,
     val serviceAmount: Double = 0.0,
     val taxAmount: Double = 0.0,
+    /** Ongkir Delivery (P-011a); respons lama tanpa bidang ini dibaca 0. */
+    val shippingAmount: Double = 0.0,
     val roundingAmount: Double = 0.0,
     val total: Double = 0.0,
     val status: String = "",
@@ -691,6 +693,7 @@ data class CreateOrderBody(
     val note: String,
     val discountPercent: Double,
     val serviceFee: com.ubykasir.pos.core.money.ServiceFee? = null,
+    val shippingAmount: Double = 0.0,
     val paymentMethod: String,
     val complimentReason: String? = null,
     /** Jam penjualan di perangkat; hanya untuk pesanan dari antrean offline. */

@@ -156,6 +156,7 @@ fun ReceiptView(data: ReceiptResponse) {
         if (order.discountAmount > 0) MonoRow("Diskon", "− ${formatIDR(order.discountAmount)}")
         if (order.serviceAmount > 0) MonoRow(if (order.type == "ONLINE") "Service fee" else "Layanan", formatIDR(order.serviceAmount))
         if (order.taxAmount > 0) MonoRow("Pajak", formatIDR(order.taxAmount))
+        if (order.shippingAmount > 0) MonoRow("Ongkir", formatIDR(order.shippingAmount))
         if (order.roundingAmount != 0.0) MonoRow("Pembulatan", formatIDR(order.roundingAmount))
         Box(Modifier.padding(top = 4.dp).fillMaxWidth().drawBehind {
             drawLine(Dashed, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f)))
@@ -270,6 +271,7 @@ fun OrderDetailModal(vm: OrderDetailViewModel, orderNo: String, onClose: () -> U
                     SummaryLine("Subtotal", formatIDR(order.subtotal), 0)
                     SummaryLine("Diskon", "− ${formatIDR(order.discountAmount)}")
                     SummaryLine("Layanan & pajak", formatIDR(order.serviceAmount + order.taxAmount))
+                    if (order.shippingAmount > 0) SummaryLine("Ongkir", formatIDR(order.shippingAmount))
                     if (order.roundingAmount != 0.0) SummaryLine("Pembulatan", formatIDR(order.roundingAmount))
                     Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(1.dp).background(Lv.line))
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {

@@ -17,6 +17,36 @@ class MoneyTest {
         assertEquals(111_000.0, t(ServiceFee("AMOUNT", 0.0), 0.0, 0.0).total)
     }
 
+    // P-011a kriteria 2: ongkir ditambahkan setelah pajak, sebelum pembulatan; tidak kena diskon, layanan, pajak.
+    @Test
+    fun shippingAmountAddedAfterTaxBeforeRounding() {
+        fun t(subtotal: Double, discount: Double, service: Double, tax: Double, rounding: Double, shipping: Double) = computeOrderTotals(
+            OrderTotalsInput(subtotal = subtotal, discountPercent = discount, serviceRate = service, taxRate = tax, rounding = rounding, shippingAmount = shipping),
+        )
+        // (a)
+        assertEquals(OrderTotals(100_000.0, 10_000.0, 0.0, 0.0, 0.0, 102_000.0), t(100_000.0, 10.0, 0.0, 0.0, 0.0, 12_000.0))
+        // (b) sebelum pembulatan 115.950
+        assertEquals(OrderTotals(100_000.0, 10_000.0, 4_500.0, 9_450.0, 50.0, 116_000.0), t(100_000.0, 10.0, 5.0, 10.0, 500.0, 12_000.0))
+        // (c)
+        assertEquals(OrderTotals(50_000.0, 0.0, 0.0, 0.0, 0.0, 62_500.0), t(50_000.0, 0.0, 0.0, 0.0, 0.0, 12_500.0))
+        // Diskon 100% bukan komplimen: total = ongkir.
+        assertEquals(12_000.0, t(100_000.0, 100.0, 5.0, 10.0, 0.0, 12_000.0).total)
+        // (d) tanpa ongkir identik dengan sebelumnya (tabel lama di computeOrderTotalsMatchesWeb tetap tanpa diubah).
+        assertEquals(
+            computeOrderTotals(OrderTotalsInput(subtotal = 100_000.0, discountPercent = 10.0, serviceRate = 5.0, taxRate = 10.0, rounding = 500.0)),
+            t(100_000.0, 10.0, 5.0, 10.0, 500.0, 0.0),
+        )
+    }
+
+    // P-011a kriteria 3: kosong/"0" = 0; selain Rupiah bulat (titik hanya ribuan) ditolak (null).
+    @Test
+    fun shippingInputIsStrictWholeRupiah() {
+        listOf("" to 0.0, " " to 0.0, "0" to 0.0, "12500" to 12_500.0, "12.500" to 12_500.0, "1.000.000" to 1_000_000.0, "1000000000000" to 1e12)
+            .forEach { (input, want) -> assertEquals(want, parseShippingInput(input), "ongkir '$input'") }
+        listOf("12500,5", "12.5", "12.500,5", "-1", "abc", "12rb", "1.00", "1000000000001", "99999999999999999999")
+            .forEach { assertEquals(null, parseShippingInput(it), "ongkir '$it' harus ditolak") }
+    }
+
     @Test
     fun computeOrderTotalsMatchesWeb() {
         MoneyFixtures.totals.forEachIndexed { index, (input, expected) ->

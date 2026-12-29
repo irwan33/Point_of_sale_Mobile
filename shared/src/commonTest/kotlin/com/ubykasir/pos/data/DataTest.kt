@@ -113,9 +113,9 @@ class DataTest {
             ),
         )
         val create = requests.last().jsonBody()
-        // tableId/onlinePlatform/complimentReason undefined di web tidak ikut terkirim.
+        // tableId/onlinePlatform/complimentReason undefined di web tidak ikut terkirim; shippingAmount selalu dikirim (web: `shippingAmount ?? 0`).
         assertEquals(
-            setOf("idempotencyKey", "channel", "type", "note", "discountPercent", "paymentMethod", "lines"),
+            setOf("idempotencyKey", "channel", "type", "note", "discountPercent", "shippingAmount", "paymentMethod", "lines"),
             create.keys,
         )
         assertEquals("POS", create["channel"]!!.jsonPrimitive.content)

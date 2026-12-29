@@ -96,6 +96,7 @@ fun receiptLines(data: ReceiptResponse, zone: TimeZone = TimeZone.currentSystemD
     if (order.discountAmount > 0) row("Diskon", "− ${formatIDR(order.discountAmount)}")
     if (order.serviceAmount > 0) row(if (order.type == "ONLINE") "Service fee" else "Layanan", formatIDR(order.serviceAmount))
     if (order.taxAmount > 0) row("Pajak", formatIDR(order.taxAmount))
+    if (order.shippingAmount > 0) row("Ongkir", formatIDR(order.shippingAmount))
     if (order.roundingAmount != 0.0) row("Pembulatan", formatIDR(order.roundingAmount))
     rule()
     row("Total", formatIDR(order.total), bold = true)

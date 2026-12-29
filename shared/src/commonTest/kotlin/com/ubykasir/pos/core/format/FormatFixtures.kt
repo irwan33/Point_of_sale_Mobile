@@ -1,4 +1,4 @@
-// DIBUAT OTOMATIS oleh tools/fixtures/generate.mjs dari repo POS commit 13497b5. Jangan diedit manual.
+// DIBUAT OTOMATIS oleh tools/fixtures/generate.mjs dari repo POS commit 878bab7. Jangan diedit manual.
 package com.ubykasir.pos.core.format
 
 internal object FormatFixtures {

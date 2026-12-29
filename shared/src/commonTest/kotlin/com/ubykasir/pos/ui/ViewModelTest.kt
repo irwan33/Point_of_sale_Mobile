@@ -1496,6 +1496,56 @@ class ViewModelTest {
         assertNull(vm.serviceFee())
     }
 
+    // P-011a: ongkir hanya Delivery, Rupiah bulat tegas, tanpa layanan/pajak, dikirim terpisah, diblokir saat komplimen.
+    @Test
+    fun posDeliveryShippingIsStrictSeparateAndSent() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /store") { """{"name":"Kopi Sore","settings":{"serviceRate":5,"taxRate":10,"paymentMethods":{"CASH":true,"COMPLIMENT":true}}}""" }
+        route("POST /orders") { """{"order":{"orderNo":"POS-9","shippingAmount":12500,"total":35600},"duplicate":false}""" }
+        val vm = PosViewModel(null, api, toasts, invalidations, now)
+        backgroundScope.launch { vm.store.state.collect {} }
+        runCurrent()
+        vm.addLine(latte, emptyList(), 1, "")
+        vm.setOrderType("TAKEAWAY")
+        vm.setShippingInput("12.500")
+        assertEquals(0.0, vm.shippingAmount()) // bukan Delivery: ongkir tidak dihitung
+        vm.setOrderType("DELIVERY")
+        assertEquals("", vm.state.value.shippingInput) // ganti tipe mengosongkan isian
+        assertEquals(23_100.0, vm.totals().total) // kosong = 0
+        vm.setShippingInput("12.500")
+        assertEquals(12_500.0, vm.shippingAmount())
+        assertEquals(35_600.0, vm.totals().total) // 20.000 + layanan 1.000 + pajak 2.100 + ongkir 12.500
+        assertEquals(1_000.0, vm.totals().serviceAmount)
+        assertEquals(2_100.0, vm.totals().taxAmount)
+        assertEquals(12_500.0, vm.localOrder().shippingAmount)
+        assertEquals(35_600.0, vm.localOrder().total)
+
+        listOf("12500,5", "12.5", "-1", "abc", "1000000000001").forEach { bad ->
+            vm.setShippingInput(bad)
+            assertEquals("Ongkir harus Rupiah bulat", vm.shippingError(), bad)
+            assertEquals(23_100.0, vm.totals().total, bad) // tidak dibulatkan diam-diam
+        }
+        val posts = requests.count { it.method == HttpMethod.Post }
+        vm.createOrder(false)
+        runCurrent()
+        assertEquals(posts, requests.count { it.method == HttpMethod.Post }) // diblokir, tidak dikirim
+        assertTrue(shown.any { it.message == "Ongkir harus Rupiah bulat" })
+
+        vm.setShippingInput("12500")
+        vm.setPaymentMethod("COMPLIMENT")
+        assertEquals("Komplimen tidak memakai ongkir", vm.shippingError())
+        vm.setPaymentMethod("CASH")
+        assertNull(vm.shippingError())
+        vm.createOrder(false)
+        runCurrent()
+        val body = requests.last { it.method == HttpMethod.Post }.json()
+        assertEquals("DELIVERY", body["type"]?.jsonPrimitive?.content)
+        assertEquals("12500.0", body["shippingAmount"].toString())
+        assertEquals("", vm.state.value.shippingInput)
+        assertEquals(12_500.0, vm.state.value.confirmedOrder?.shippingAmount)
+    }
+
     @Test
     fun posOfflineQueuesOrderPrintsLocallyAndSyncsWithSameKey() = runTest {
         val now = setup()
@@ -1529,6 +1579,8 @@ class ViewModelTest {
 
         vm.addLine(latte, emptyList(), 2, "")
         vm.setLineNote(0, " matang ")
+        vm.setOrderType("DELIVERY")
+        vm.setShippingInput("12.000")
         val key = vm.state.value.idempotencyKey
         val total = vm.totals().total
         vm.createOrder(isPhone = false)
@@ -1539,6 +1591,8 @@ class ViewModelTest {
         assertTrue(queued.tempNo.startsWith("OFF-"))
         assertEquals(key, queued.body.idempotencyKey)
         assertEquals(total, queued.total)
+        assertEquals(12_000.0, queued.body.shippingAmount)
+        assertEquals(54_000.0, total) // 40.000 + layanan 5% 2.000 + ongkir 12.000, sama dengan hitungan server
         assertEquals(queued.createdAt, queued.body.offlineAt)
         assertEquals("matang", queued.body.lines.single().note)
         assertEquals(queued.tempNo, vm.state.value.confirmedOrder?.orderNo)
@@ -1555,6 +1609,7 @@ class ViewModelTest {
         val body = requests.last { it.url.encodedPath.endsWith("/orders") }.json()
         assertEquals(key, body["idempotencyKey"]?.jsonPrimitive?.content)
         assertEquals(queued.createdAt, body["offlineAt"]?.jsonPrimitive?.content)
+        assertEquals("12000.0", body["shippingAmount"].toString())
         assertEquals("matang", body["lines"]!!.jsonArray.single().jsonObject["note"]!!.jsonPrimitive.content)
         assertTrue(offline.pending.value.isEmpty())
         runCurrent()

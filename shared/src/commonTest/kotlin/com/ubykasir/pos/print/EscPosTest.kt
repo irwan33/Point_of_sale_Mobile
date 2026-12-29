@@ -84,6 +84,25 @@ class EscPosTest {
     }
 
     @Test
+    fun orderReceiptPrintsShippingLineOnlyWhenPositive() {
+        fun lines(shipping: Double) = receiptLines(
+            ReceiptResponse(
+                order = OrderDto(
+                    orderNo = "KS-0044", createdAt = "2026-12-10T06:30:00Z", typeLabel = "Delivery",
+                    items = listOf(OrderItemDto(id = "1", name = "Teh", quantity = 1, lineTotal = 50_000.0)),
+                    subtotal = 50_000.0, taxAmount = 5_000.0, shippingAmount = shipping, total = 55_000.0 + shipping, paymentStatusLabel = "Lunas",
+                ),
+                store = ReceiptStore(name = "Warung", address = "", city = "", phone = ""),
+                receipt = null,
+            ),
+            TimeZone.UTC,
+        ).map { it.text }
+        val withShipping = lines(12_500.0)
+        assertEquals(withShipping.indexOf(r("Pajak", "Rp5.000")) + 1, withShipping.indexOf(r("Ongkir", "Rp12.500")))
+        assertEquals(0, lines(0.0).count { "Ongkir" in it })
+    }
+
+    @Test
     fun orderReceiptGroupsChoicesUnderItemIncludingZeroPrice() {
         val mods = listOf(
             OrderItemModifierDto(name = "Black pepper", groupName = "Saus steak"),
