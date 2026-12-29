@@ -15,6 +15,8 @@ data class OrderTotalsInput(
     val rounding: Double,
     /** Service fee online food yang diisi kasir; bila ada, menggantikan service toko dan tidak dikenai pajak. */
     val serviceFee: ServiceFee? = null,
+    /** Ongkir Delivery (P-011a): Rupiah bulat, tidak kena diskon, layanan, maupun pajak. */
+    val shippingAmount: Double = 0.0,
 )
 
 /** type: AMOUNT (Rp) atau PERCENT (% dari subtotal setelah diskon); sama dengan ServiceFee di packages/shared. */
@@ -54,11 +56,24 @@ fun computeOrderTotals(input: OrderTotalsInput): OrderTotals {
         jsRound((netSubtotal * input.serviceRate) / 100)
     }
     val taxAmount = jsRound(((netSubtotal + (if (fee != null) 0.0 else serviceAmount)) * input.taxRate) / 100)
-    val beforeRounding = netSubtotal + serviceAmount + taxAmount
+    // Ongkir titipan kurir: tidak kena diskon, layanan, atau pajak; ikut dibulatkan bersama total.
+    val beforeRounding = netSubtotal + serviceAmount + taxAmount + input.shippingAmount
     val total = roundTo(beforeRounding, input.rounding)
     val roundingAmount = total - beforeRounding
 
     return OrderTotals(subtotal, discountAmount, serviceAmount, taxAmount, roundingAmount, total)
+}
+
+const val SHIPPING_AMOUNT_MESSAGE = "Ongkir harus Rupiah bulat"
+private const val MAX_MONEY_VALUE = 1_000_000_000_000.0
+private val WHOLE_RUPIAH = Regex("^(\\d+|\\d{1,3}(\\.\\d{3})+)$")
+
+/** Isian "Ongkir (Rp)": kosong = 0; titik hanya pemisah ribuan ("12.500" = 12500); selain itu null (ditolak). */
+fun parseShippingInput(input: String): Double? {
+    val text = input.trim()
+    if (text.isEmpty()) return 0.0
+    if (!WHOLE_RUPIAH.matches(text)) return null
+    return text.replace(".", "").toDoubleOrNull()?.takeIf { it <= MAX_MONEY_VALUE }
 }
 
 /** `Rp` + toLocaleString('id-ID'): pemisah ribuan titik, tanpa desimal setelah dibulatkan. */

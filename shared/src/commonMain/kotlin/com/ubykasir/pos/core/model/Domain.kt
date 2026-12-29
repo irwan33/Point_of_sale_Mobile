@@ -37,25 +37,25 @@ object Domain {
         "OWNER" to listOf(
             "manage_store", "manage_staff", "manage_settings", "manage_stock", "manage_products", "manage_tables",
             "manage_table_sessions", "manage_orders", "manage_payments", "manage_expenses", "manage_purchases",
-            "manage_equity", "manage_fixed_assets", "manage_loans", "manage_cash_counts", "manage_period_close",
+            "manage_equity", "manage_fixed_assets", "manage_loans", "manage_cash_counts", "record_shipping_handover", "manage_period_close",
             "view_reports", "view_daily_closing", "toggle_outlet", "view_billing", "confirm_order", "advance_order",
             "cancel_order", "refund_order", "export_data", "reset_data",
         ),
         "MANAGER" to listOf(
             "manage_store", "manage_settings", "manage_stock", "manage_products", "manage_tables",
             "manage_table_sessions", "manage_orders", "manage_payments", "manage_expenses", "manage_purchases",
-            "manage_cash_counts", "view_reports", "view_daily_closing", "toggle_outlet", "confirm_order",
+            "manage_cash_counts", "record_shipping_handover", "view_reports", "view_daily_closing", "toggle_outlet", "confirm_order",
             "advance_order", "cancel_order", "refund_order",
         ),
         "CASHIER" to listOf(
             "manage_orders", "manage_payments", "manage_table_sessions", "confirm_order", "advance_order",
-            "view_daily_closing", "toggle_outlet", "cancel_order", "refund_order",
+            "view_daily_closing", "toggle_outlet", "cancel_order", "refund_order", "record_shipping_handover",
         ),
         "KITCHEN" to listOf("advance_order"),
     )
 
-    val ORDER_TYPES = listOf("DINE_IN", "TAKEAWAY", "LANGSUNG", "ONLINE")
-    val ORDER_TYPE_LABELS = mapOf("DINE_IN" to "Dine-in", "TAKEAWAY" to "Takeaway", "LANGSUNG" to "Langsung", "ONLINE" to "Online Food")
+    val ORDER_TYPES = listOf("DINE_IN", "TAKEAWAY", "LANGSUNG", "ONLINE", "DELIVERY")
+    val ORDER_TYPE_LABELS = mapOf("DINE_IN" to "Dine-in", "TAKEAWAY" to "Takeaway", "LANGSUNG" to "Langsung", "ONLINE" to "Online Food", "DELIVERY" to "Delivery")
 
     val ONLINE_PLATFORMS = listOf("GOFOOD", "GRABFOOD", "SHOPEEFOOD")
     val ONLINE_PLATFORM_LABELS = mapOf("GOFOOD" to "GoFood", "GRABFOOD" to "GrabFood", "SHOPEEFOOD" to "ShopeeFood")

@@ -1,8 +1,8 @@
-// DIBUAT OTOMATIS oleh tools/fixtures/generate.mjs dari repo POS commit 13497b5. Jangan diedit manual.
+// DIBUAT OTOMATIS oleh tools/fixtures/generate.mjs dari repo POS commit 878bab7. Jangan diedit manual.
 package com.ubykasir.pos.core.money
 
 internal object MoneyFixtures {
-    const val SOURCE_COMMIT = "13497b5"
+    const val SOURCE_COMMIT = "878bab7"
 
     // subtotal, discountPercent, serviceRate, taxRate, rounding -> subtotal, discount, service, tax, roundingAmount, total
     val totals: List<Pair<DoubleArray, DoubleArray>> = listOf(

@@ -398,6 +398,7 @@ private fun OrderTypeControls(vm: PosViewModel, staff: StaffDto, compact: Boolea
                 add("TAKEAWAY" to "Takeaway")
                 add("LANGSUNG" to "Langsung")
                 add("ONLINE" to "Online Food")
+                add("DELIVERY" to "Delivery")
             },
             Modifier.weight(1f), label = "Tipe pesanan",
         )
@@ -656,14 +657,16 @@ private fun PaymentModal(vm: PosViewModel, addTo: String?) {
     val settings = storeState.data?.settings
     val totals = vm.totals(state)
     val methods = vm.availablePaymentMethods()
+    val shippingError = vm.shippingError(state)
+    val canConfirm = !state.creating && !(state.isCompliment && state.complimentReason.isBlank()) && shippingError == null
     BoxWithConstraints {
         val phone = maxWidth < 768.dp
         PosModal({ vm.setPaymentOpen(false) }, maxWidth = 384.dp, footer = {
             PosButton("Kembali", { vm.setPaymentOpen(false); vm.setOrderOpen(phone) }, Modifier.weight(0.7f), variant = ButtonVariant.SOFT, height = 44.dp)
             PosButton(
                 "Konfirmasi order", { vm.createOrder(phone) }, Modifier.weight(1f), variant = ButtonVariant.DARK, height = 44.dp,
-                enabled = !state.creating && !(state.isCompliment && state.complimentReason.isBlank()),
-                leading = { PathIcon(CHECK_CIRCLE, if (!state.creating && !(state.isCompliment && state.complimentReason.isBlank())) Color.White else Color(0xFFA5A1BB)) },
+                enabled = canConfirm,
+                leading = { PathIcon(CHECK_CIRCLE, if (canConfirm) Color.White else Color(0xFFA5A1BB)) },
             )
         }) {
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -682,6 +685,8 @@ private fun PaymentModal(vm: PosViewModel, addTo: String?) {
                 if (fee != null) SummaryRow(if (fee.type == "PERCENT") "Service fee (${jsNumberString(fee.value)}%)" else "Service fee", formatIDR(totals.serviceAmount))
                 else if (state.orderType != "ONLINE" && (settings?.serviceRate ?: 0.0) > 0) SummaryRow("Layanan (${jsNumberString(settings!!.serviceRate)}%)", formatIDR(totals.serviceAmount))
                 if ((settings?.taxRate ?: 0.0) > 0) SummaryRow("${settings!!.taxName.ifEmpty { "Pajak" }} (${jsNumberString(settings.taxRate)}%)", formatIDR(totals.taxAmount))
+                val shipping = if (shippingError == null) vm.shippingAmount(state) ?: 0.0 else 0.0
+                if (shipping > 0) SummaryRow("Ongkir", formatIDR(shipping))
                 if (totals.roundingAmount != 0.0) SummaryRow("Pembulatan", formatIDR(totals.roundingAmount))
                 Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(1.dp).background(Lv.line))
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -717,6 +722,23 @@ private fun PaymentModal(vm: PosViewModel, addTo: String?) {
                             PosButton(label, { vm.setServiceFeeType(type) }, variant = if (state.serviceFeeType == type) ButtonVariant.DARK else ButtonVariant.SOFT, height = 40.dp)
                         }
                     }
+                }
+                if (state.orderType == "DELIVERY") {
+                    Row(Modifier.padding(top = 8.dp)) {
+                        SoftField("M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", Modifier.weight(1f)) {
+                            T("Ongkir (Rp)", 13, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                            Box(Modifier.width(120.dp), contentAlignment = Alignment.CenterEnd) {
+                                if (state.shippingInput.isEmpty()) T("0", 14, Lv.muted)
+                                BasicTextField(
+                                    state.shippingInput, vm::setShippingInput, singleLine = true, cursorBrush = SolidColor(Lv.action),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    textStyle = TextStyle(color = Lv.ink, fontSize = fs(14), fontFamily = FontFamily.Monospace, textAlign = TextAlign.End),
+                                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Ongkir (Rp)" },
+                                )
+                            }
+                        }
+                    }
+                    if (shippingError != null) T(shippingError, 12, Lv.out, modifier = Modifier.padding(top = 4.dp))
                 }
                 SoftField("M4 6h16M4 11h10M4 16h7M15 19l5-5-2-2-5 5v2z", Modifier.padding(top = 8.dp).fillMaxWidth()) {
                     Box(Modifier.weight(1f)) {
