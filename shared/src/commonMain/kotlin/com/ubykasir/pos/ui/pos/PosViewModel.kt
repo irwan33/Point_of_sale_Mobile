@@ -82,6 +82,13 @@ fun createPosOrderKey(): String {
 
 fun tempOrderNo(idempotencyKey: String): String = idempotencyKey.take(8)
 
+/** Sama dengan server MAX_ITEM_NOTE_LENGTH (packages/shared limits.ts). */
+const val MAX_ITEM_NOTE_LENGTH = 120
+
+/** Kunci gabung baris keranjang: produk + modifier + catatan (pos/page.tsx). */
+fun cartLineKey(productId: String, modifierIds: List<String>, note: String): String =
+    "$productId|${modifierIds.sorted().joinToString(",")}|$note"
+
 data class PosState(
     val category: String = "All",
     val search: String = "",
@@ -104,6 +111,9 @@ data class PosState(
     val selectedModifiers: List<String> = emptyList(),
     val itemNote: String = "",
     val itemQuantity: Int = 1,
+    /** Baris keranjang yang catatannya sedang diubah (indeks), null bila dialog tertutup. */
+    val noteLine: Int? = null,
+    val noteDraft: String = "",
     val confirmedOrder: OrderDto? = null,
     val idempotencyKey: String = createPosOrderKey(),
     val creating: Boolean = false,
@@ -293,7 +303,7 @@ class PosViewModel(
     fun toggleModifier(id: String) = _state.update {
         it.copy(selectedModifiers = if (id in it.selectedModifiers) it.selectedModifiers - id else it.selectedModifiers + id)
     }
-    fun setItemNote(value: String) = _state.update { it.copy(itemNote = value) }
+    fun setItemNote(value: String) = _state.update { it.copy(itemNote = value.take(MAX_ITEM_NOTE_LENGTH)) }
     fun setItemQuantity(value: Int) = _state.update { it.copy(itemQuantity = value) }
 
     fun addSelectedProduct() {
@@ -306,7 +316,7 @@ class PosViewModel(
     fun addLine(product: ProductDto, modifierIds: List<String>, quantity: Int, lineNote: String) {
         val modifiers = product.modifiers.filter { it.id in modifierIds }
         val unitPrice = lineUnitPrice(product.price, modifiers.map { it.price })
-        val key = "${product.id}|${modifierIds.sorted().joinToString(",")}|$lineNote"
+        val key = cartLineKey(product.id, modifierIds, lineNote)
         _state.update { s ->
             val existing = s.cart.any { it.key == key }
             s.copy(
@@ -321,6 +331,36 @@ class PosViewModel(
 
     fun changeQuantity(index: Int, delta: Int) = _state.update { s ->
         s.copy(cart = s.cart.mapIndexed { i, line -> if (i == index) line.copy(quantity = maxOf(0, line.quantity + delta)) else line }.filter { it.quantity > 0 })
+    }
+
+    // Catatan baris keranjang
+    fun openLineNote(index: Int) = _state.update { s -> s.cart.getOrNull(index)?.let { s.copy(noteLine = index, noteDraft = it.note) } ?: s }
+    fun setNoteDraft(value: String) = _state.update { it.copy(noteDraft = value.take(MAX_ITEM_NOTE_LENGTH)) }
+    fun closeLineNote() = _state.update { it.copy(noteLine = null) }
+    fun saveLineNote() {
+        _state.value.noteLine?.let { setLineNote(it, _state.value.noteDraft) }
+        closeLineNote()
+    }
+
+    /** Ubah/hapus catatan baris; bila kuncinya jadi sama dengan baris lain, keduanya digabung (jumlah dijumlah). */
+    fun setLineNote(index: Int, value: String) = _state.update { s ->
+        val line = s.cart.getOrNull(index) ?: return@update s
+        val note = value.trim().take(MAX_ITEM_NOTE_LENGTH)
+        val key = cartLineKey(line.productId, line.modifierIds, note)
+        val target = s.cart.indexOfFirst { it.key == key }
+        s.copy(
+            cart = when (target) {
+                index -> s.cart
+                -1 -> s.cart.mapIndexed { i, l -> if (i == index) l.copy(key = key, note = note) else l }
+                else -> s.cart.mapIndexedNotNull { i, l ->
+                    when (i) {
+                        index -> null
+                        target -> l.copy(quantity = l.quantity + line.quantity)
+                        else -> l
+                    }
+                }
+            },
+        )
     }
 
     fun clearOrder() {

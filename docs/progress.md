@@ -343,3 +343,11 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Tes: `ViewModelTest.posDiscountAppliesWhileTypingAndIsSent` (10 -> potongan Rp2.000 total Rp18.000; 150 -> 100; -5 dan kosong -> 0; 12.5 terkirim di POST /orders lalu reset ke 0).
 - Gate: tes 88/0, assembleDebug, kompilasi iOS (simulator, test, arm64) lulus. Belum dicoba di emulator/perangkat (emulator tertutup).
 - Menunggu pemilik: merge, rilis APK.
+
+## P-009 Catatan per item di Kasir (2026-12-29, branch feat/catatan-item)
+- Spesifikasi `produk/spesifikasi/P-009-catatan-per-item.md` (repo web), disetujui pemilik: produk tanpa modifier tetap satu ketukan; catatan lewat tombol di baris keranjang; struk pelanggan mencetak catatan.
+- `PosViewModel.kt`: `cartLineKey()` (produk + modifier + catatan), `setLineNote` (pangkas, maks 120, spasi saja = kosong, gabung bila kunci sama dengan jumlah dijumlah), dialog `openLineNote/saveLineNote/closeLineNote`; ketikan ke-121 ditolak, juga di catatan dialog modifier. Antrean offline sudah membawa `note`.
+- `PosScreen.kt`: tombol "+ Catatan"/"Ubah catatan" di tiap baris keranjang (bottom sheet HP dan panel tablet), dialog `LineNoteEditor`. `EscPos.kt`: struk pelanggan mencetak "  Catatan: ..." lewat `printable()` (emoji jadi "?"). KDS tidak diubah: ringkasan item dari server kini memuat catatan.
+- Tes: `ViewModelTest.posCartLineNoteEditsClearsAndMerges` (baru), `posOfflineQueuesOrderPrintsLocallyAndSyncsWithSameKey` (+asersi catatan di antrean, body sinkron, struk lokal), `EscPosTest.orderReceiptPrintsItemNoteOnlyUnderNotedItem` (baru).
+- Gate: `:shared:testAndroidHostTest` 90/0 (sebelumnya 88), `:androidApp:assembleDebug`, kompilasi iOS simulator/test/arm64 lulus.
+- Belum dicek: tampilan dialog catatan di atas bottom sheet di emulator/perangkat. Menunggu pemilik: commit, merge, rilis APK.

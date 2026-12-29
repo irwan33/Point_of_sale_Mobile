@@ -140,6 +140,7 @@ fun PosScreen(staff: StaffDto, vm: PosViewModel, nav: ShellNav, addTo: String?) 
         }
     }
     state.selectedProduct?.let { ModifierPicker(vm, it) }
+    state.noteLine?.let { state.cart.getOrNull(it) }?.let { LineNoteEditor(vm, it) }
     if (state.paymentOpen) PaymentModal(vm, addTo)
     state.confirmedOrder?.let { order ->
         PosModal(vm::dismissConfirmed, title = "Order dikonfirmasi ✓", description = "${order.orderNo} · ${order.typeLabel}${order.tableName?.let { " · $it" } ?: ""}", maxWidth = 384.dp, footer = {
@@ -312,7 +313,7 @@ private fun ColumnScope.PhoneLayout(vm: PosViewModel, staff: StaffDto) {
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Lv.soft).padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 T(line.name, 15, weight = FontWeight.SemiBold, maxLines = 1)
-                                LineExtra(line, 12)
+                                LineExtra(vm, index, line, 12)
                                 Mono(formatIDR(line.unitPrice), 13)
                             }
                             QtyControls(vm, index, line, 36, 18, 15)
@@ -330,9 +331,26 @@ private fun ColumnScope.PhoneLayout(vm: PosViewModel, staff: StaffDto) {
 }
 
 @Composable
-private fun LineExtra(line: CartLine, size: Int) {
+private fun LineExtra(vm: PosViewModel, index: Int, line: CartLine, size: Int) {
     val extra = (line.modifierNames + line.note).filter { it.isNotEmpty() }
     if (extra.isNotEmpty()) T(extra.joinToString(" · "), size, Lv.muted, maxLines = 1)
+    Text(
+        if (line.note.isEmpty()) "+ Catatan" else "Ubah catatan",
+        Modifier.clickable(role = Role.Button) { vm.openLineNote(index) }.padding(vertical = 4.dp).semantics { contentDescription = "Catatan ${line.name}" },
+        Lv.action, fontSize = fs(size), fontWeight = FontWeight.SemiBold,
+    )
+}
+
+/** Catatan baris keranjang: kosongkan lalu simpan untuk menghapus. */
+@Composable
+private fun LineNoteEditor(vm: PosViewModel, line: CartLine) {
+    val state by vm.state.collectAsState()
+    PosModal(vm::closeLineNote, title = "Catatan ${line.name}", description = "Maks $MAX_ITEM_NOTE_LENGTH karakter. Kosongkan untuk menghapus.", maxWidth = 384.dp, footer = {
+        PosButton("Batal", vm::closeLineNote, Modifier.weight(1f), variant = ButtonVariant.GHOST)
+        PosButton("Simpan", vm::saveLineNote, Modifier.weight(1f), variant = ButtonVariant.DARK)
+    }) {
+        Field("Catatan item") { PosInput(state.noteDraft, vm::setNoteDraft, placeholder = "Contoh: matang, tanpa bawang", label = "Catatan item") }
+    }
 }
 
 @Composable
@@ -527,7 +545,7 @@ private fun OrderPanel(vm: PosViewModel, staff: StaffDto, addTo: String?, addTar
                             }
                             Column(Modifier.weight(1f)) {
                                 T(line.name, if (small) 12 else 14, weight = FontWeight.SemiBold, maxLines = 1)
-                                LineExtra(line, if (small) 10 else 11)
+                                LineExtra(vm, index, line, if (small) 10 else 11)
                                 Mono(formatIDR(line.unitPrice * line.quantity), if (small) 11 else 12)
                             }
                             if (small) QtyControls(vm, index, line, 24, 13, 12) else QtyControls(vm, index, line, 28, 15, 13)

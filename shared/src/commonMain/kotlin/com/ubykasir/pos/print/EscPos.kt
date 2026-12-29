@@ -84,7 +84,10 @@ fun receiptLines(data: ReceiptResponse, zone: TimeZone = TimeZone.currentSystemD
     row("Waktu", formatDateTime(order.createdAt, zone))
     row("Layanan", order.typeLabel + (order.tableName?.let { " · $it" } ?: ""))
     rule()
-    order.items.forEach { row("${it.quantity}× ${it.name}", formatIDR(it.lineTotal)) }
+    order.items.forEach {
+        row("${it.quantity}× ${it.name}", formatIDR(it.lineTotal))
+        if (it.note.isNotBlank()) text("  Catatan: ${it.note}")
+    }
     rule()
     row("Subtotal", formatIDR(order.subtotal))
     if (order.discountAmount > 0) row("Diskon", "− ${formatIDR(order.discountAmount)}")
