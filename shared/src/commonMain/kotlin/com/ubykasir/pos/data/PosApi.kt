@@ -108,6 +108,34 @@ class PosApi(private val client: ApiClient) {
     suspend fun deleteProduct(id: String): ProductDto = client.request(HttpMethod.Delete, "/products/${id.encodeURLPathPart()}", serializer<ProductDto>()).data
     suspend fun saveRecipe(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Put, "/products/${id.encodeURLPathPart()}/recipe", body)
 
+    // Detail menu P-012 (apps/web/components/staff/menu-detail.tsx).
+    suspend fun product(id: String): ProductDto = client.get(productPath(id))
+    /** fetchAllPages web: halaman 100 sampai meta.totalPages. */
+    private suspend inline fun <reified T> allPages(path: String): List<T> {
+        val items = mutableListOf<T>()
+        var page = 1
+        while (true) {
+            val result = client.getResult<List<T>>("$path?page=$page&limit=100")
+            items += result.data
+            if (result.meta == null || page >= result.meta.totalPages) return items
+            page++
+        }
+    }
+    suspend fun allActiveProducts(): List<ProductDto> = allPages("/products")
+    suspend fun modifierGroups(): List<ModifierGroupFull> = allPages("/modifier-groups")
+    suspend fun allModifiers(): List<ModifierDto> = allPages("/modifiers")
+    suspend fun createProductGroup(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Post, "${productPath(id)}/modifier-groups", body)
+    suspend fun attachProductGroup(id: String, groupId: String): JsonElement = client.post("${productPath(id)}/modifier-groups/${groupId.encodeURLPathPart()}")
+    suspend fun createProductOption(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Post, "${productPath(id)}/modifier-options", body)
+    suspend fun addProductModifiers(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Post, "${productPath(id)}/modifiers", body)
+    suspend fun setProductModifiers(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Put, "${productPath(id)}/modifiers", body)
+    suspend fun updateModifierGroup(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/modifier-groups/${id.encodeURLPathPart()}", body)
+    suspend fun deleteModifierGroup(id: String): JsonElement = client.request(HttpMethod.Delete, "/modifier-groups/${id.encodeURLPathPart()}", serializer<JsonElement>()).data
+    suspend fun setGroupModifiers(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Put, "/modifier-groups/${id.encodeURLPathPart()}/modifiers", body)
+    suspend fun updateModifier(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/modifiers/${id.encodeURLPathPart()}", body)
+    suspend fun deleteModifier(id: String): JsonElement = client.request(HttpMethod.Delete, "/modifiers/${id.encodeURLPathPart()}", serializer<JsonElement>()).data
+    private fun productPath(id: String) = "/products/${id.encodeURLPathPart()}"
+
     // Inventori (apps/web/app/app/inventory).
     suspend fun ingredients(limit: Int = 100): List<Ingredient> = client.get("/ingredients?limit=$limit&active=true")
     suspend fun stockMovements(query: String): List<StockMovement> = client.get("/stock-movements$query")

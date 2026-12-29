@@ -573,9 +573,9 @@ private fun ModifierPicker(vm: PosViewModel, product: ProductDto) {
     }) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             pickerGroups(product).forEach { (group, choices) ->
-                ChoiceSection(vm, product, group.name, groupCaption(group), choices, state.selectedModifiers, radio = isRadio(group))
+                ChoiceSection(vm::toggleModifier, product, group.name, groupCaption(group), choices, state.selectedModifiers, radio = isRadio(group))
             }
-            ungroupedModifiers(product).takeIf { it.isNotEmpty() }?.let { ChoiceSection(vm, product, "Tambahan", null, it, state.selectedModifiers, radio = false) }
+            ungroupedModifiers(product).takeIf { it.isNotEmpty() }?.let { ChoiceSection(vm::toggleModifier, product, "Tambahan", null, it, state.selectedModifiers, radio = false) }
             val unit = lineUnitPrice(product.price, chosenModifiers(product, state.selectedModifiers).map { it.price })
             SummaryRow("Harga", formatIDR(unit * state.itemQuantity))
             if (missing.isNotEmpty()) T("Pilih dulu: ${missing.joinToString(", ")}", 11, Lv.out)
@@ -590,7 +590,7 @@ private fun ModifierPicker(vm: PosViewModel, product: ProductDto) {
 }
 
 @Composable
-private fun ChoiceSection(vm: PosViewModel, product: ProductDto, title: String, caption: String?, choices: List<ModifierDto>, selected: List<String>, radio: Boolean) {
+internal fun ChoiceSection(onToggle: (String) -> Unit, product: ProductDto, title: String, caption: String?, choices: List<ModifierDto>, selected: List<String>, radio: Boolean) {
     Column {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             T(title, 12, weight = FontWeight.SemiBold)
@@ -601,7 +601,7 @@ private fun ChoiceSection(vm: PosViewModel, product: ProductDto, title: String, 
             val enabled = !choiceDisabled(product, selected, choice.id)
             // Seperti web: grup maks 1 = tombol radio, lainnya kotak centang; seluruh baris bisa diketuk, nama ditulis sekali.
             Row(
-                Modifier.fillMaxWidth().toggleable(checked, enabled, if (radio) Role.RadioButton else Role.Checkbox) { vm.toggleModifier(choice.id) }
+                Modifier.fillMaxWidth().toggleable(checked, enabled, if (radio) Role.RadioButton else Role.Checkbox) { onToggle(choice.id) }
                     .padding(vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -616,7 +616,7 @@ private fun ChoiceSection(vm: PosViewModel, product: ProductDto, title: String, 
 }
 
 @Composable
-private fun ChoiceMark(checked: Boolean, enabled: Boolean, radio: Boolean) {
+internal fun ChoiceMark(checked: Boolean, enabled: Boolean, radio: Boolean) {
     val shape = if (radio) CircleShape else RoundedCornerShape(4.dp)
     val color = (if (checked) Lv.action else Lv.muted).copy(alpha = if (enabled) 1f else 0.4f)
     Box(

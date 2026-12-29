@@ -57,6 +57,7 @@ fun appModule(platform: PlatformDeps) = module {
     factory { KdsViewModel(get(), get(), get()) }
     factory { com.ubykasir.pos.ui.inventory.InventoryViewModel(get(), get(), get()) }
     factory { com.ubykasir.pos.ui.products.ProductsViewModel(get(), get(), get()) }
+    factory { (productId: String) -> com.ubykasir.pos.ui.products.MenuDetailViewModel(productId, get(), get(), get()) }
     factory { com.ubykasir.pos.ui.tables.TablesViewModel(get(), get(), get()) }
     factory { com.ubykasir.pos.ui.website.WebsiteViewModel(get(), get(), get()) }
     factory { com.ubykasir.pos.ui.billing.BillingViewModel(get(), get(), get()) }
