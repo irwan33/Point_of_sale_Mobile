@@ -55,6 +55,8 @@ data class ProductsState(
     val recipeTracked: Boolean = true,
     val recipeRows: List<RecipeRow> = emptyList(),
     val saving: Boolean = false,
+    /** Detail menu (P-012) yang sedang terbuka di tab ini; null = daftar. */
+    val detailId: String? = null,
 )
 
 /** `value !== '' && Number.isInteger(Number(value)) && Number(value) >= 0`. */
@@ -82,6 +84,13 @@ class ProductsViewModel(
     fun manualHpp() = entitlements.value.data != null && !hasFeature("inv")
     fun channels() = PRODUCT_CHANNELS.filter { channel -> CHANNEL_FEATURES[channel]?.let(::hasFeature) ?: true }
     fun visibleProducts() = products.value.data.orEmpty().filter { it.isActive }
+
+    /** canManageModifiers web: Expert (fitur mod) + izin manage_products; selain itu sel Produk tidak bisa diketuk. */
+    fun canOpenDetail(staff: com.ubykasir.pos.data.StaffDto) = hasFeature("mod") && "manage_products" in staff.permissions
+    fun openDetail(staff: com.ubykasir.pos.data.StaffDto, productId: String) {
+        if (canOpenDetail(staff)) _state.update { it.copy(detailId = productId) }
+    }
+    fun closeDetail() = _state.update { it.copy(detailId = null) }
 
     private fun invalidateProducts() = invalidations.invalidate("products", "dashboard", "ingredients")
 

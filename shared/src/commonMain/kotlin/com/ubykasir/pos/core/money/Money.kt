@@ -76,6 +76,17 @@ fun parseShippingInput(input: String): Double? {
     return text.replace(".", "").toDoubleOrNull()?.takeIf { it <= MAX_MONEY_VALUE }
 }
 
+data class RupiahInput(val value: Long? = null, val error: String? = null)
+
+/** parseRupiah web (lib/format.ts): harga pilihan Rupiah bulat >= 0; "12.500" = 12500, "12.5"/"12,5"/"-1"/kosong ditolak. */
+fun parseRupiah(input: String): RupiahInput {
+    val text = input.trim()
+    if (text.isEmpty()) return RupiahInput(error = "Harga wajib diisi. Isi 0 bila gratis.")
+    if (!WHOLE_RUPIAH.matches(text)) return RupiahInput(error = "Harga harus Rupiah bulat tanpa koma, desimal, atau minus. Contoh: 12.500")
+    val value = text.replace(".", "").toDoubleOrNull() ?: return RupiahInput(error = "Harga terlalu besar.")
+    return if (value > MAX_MONEY_VALUE) RupiahInput(error = "Harga terlalu besar.") else RupiahInput(value.toLong())
+}
+
 /** `Rp` + toLocaleString('id-ID'): pemisah ribuan titik, tanpa desimal setelah dibulatkan. */
 fun formatIDR(value: Double): String {
     // shortcut: NaN/Infinity tidak ditangani (uang dari API selalu bilangan bulat); tambahkan bila sumbernya berubah.

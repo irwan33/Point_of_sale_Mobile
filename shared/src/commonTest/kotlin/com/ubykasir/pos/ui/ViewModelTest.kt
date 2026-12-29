@@ -1872,4 +1872,407 @@ class ViewModelTest {
         advanceUntilIdle()
         assertEquals("date=2026-12-20", requests.last { it.url.encodedPath.endsWith("/daily-closing") }.url.encodedQuery)
     }
+
+    // P-012 Detail menu (apps/web/components/staff/menu-detail.tsx): body sama dengan web, refetch sebelum PUT, gating.
+    private val steakProduct = """{"id":"p1","name":"Steak Ayam Original","price":30000,"isActive":true,"stockStatus":"AVAILABLE","category":{"id":"c1","name":"Steak"},
+        "modifiers":[{"id":"m1","name":"Black Pepper","price":0,"groupId":"g1","sortOrder":0},{"id":"m2","name":"Mushroom","price":0,"groupId":"g1","sortOrder":1},
+        {"id":"m4","name":"Basreng","price":5000,"groupId":null,"sortOrder":0}],
+        "modifierGroups":[{"id":"g1","name":"Saus steak","minSelect":1,"maxSelect":1,"sortOrder":0}]}"""
+    private val steakGroups = """[{"id":"g1","name":"Saus steak","minSelect":1,"maxSelect":1,"sortOrder":0,"isActive":true,
+        "modifiers":[{"id":"m1","name":"Black Pepper","price":0,"isActive":true,"sortOrder":0},{"id":"m2","name":"Mushroom","price":0,"isActive":true,"sortOrder":1}]},
+        {"id":"g2","name":"Level pedas","minSelect":1,"maxSelect":2,"sortOrder":1,"isActive":true,"modifiers":[{"id":"m6","name":"SP","price":0,"isActive":true,"sortOrder":0}]},
+        {"id":"g3","name":"Kosong","minSelect":0,"maxSelect":1,"sortOrder":2,"isActive":true,"modifiers":[]}]"""
+
+    private suspend fun TestScope.menuDetail(now: Now, mod: Boolean = true): com.ubykasir.pos.ui.products.MenuDetailViewModel {
+        session.signIn("kopisore", "jwt-1")
+        route("GET /entitlements") { """{"status":"ACTIVE","features":{"mod":$mod,"hpp":true,"inv":true}}""" }
+        if (routes["GET /products/p1"] == null) route("GET /products/p1") { steakProduct }
+        if (routes["GET /modifier-groups"] == null) route("GET /modifier-groups") { steakGroups }
+        route("GET /products") { """[$steakProduct,{"id":"p2","name":"Steak Crispy","price":32000,"category":{"id":"c1","name":"Steak"},"modifiers":[{"id":"m1","name":"Black Pepper","price":0,"groupId":"g1"}]}]""" }
+        val vm = com.ubykasir.pos.ui.products.MenuDetailViewModel("p1", api, toasts, invalidations, now)
+        backgroundScope.launch { vm.product.state.collect {} }
+        backgroundScope.launch { vm.groups.state.collect {} }
+        backgroundScope.launch { vm.allProducts.state.collect {} }
+        backgroundScope.launch { vm.entitlements.state.collect {} }
+        runCurrent()
+        return vm
+    }
+
+    private fun lastWrite() = requests.last { it.method != HttpMethod.Get }
+    private fun writeText(request: HttpRequestData) = (request.body as? TextContent)?.text
+
+    @Test
+    fun menuDetailShowsGroupsExtrasUsersAndRuleText() = runTest {
+        val vm = menuDetail(setup())
+        assertEquals(listOf("g1"), vm.myGroups().map { it.id })
+        assertEquals(listOf("m4"), vm.extras().map { it.id })
+        assertEquals(listOf("Steak Crispy"), vm.usersOf(vm.myGroups()[0]).map { it.name })
+        // Pilihan m2 belum terpasang di Steak Crispy (pemakai grup yang sama).
+        assertEquals(listOf("Steak Crispy"), vm.missingIn(vm.myGroups()[0], "m2").map { it.name })
+        assertEquals(emptyList(), vm.missingIn(vm.myGroups()[0], "m1").map { it.name })
+        assertEquals("Wajib pilih 1", com.ubykasir.pos.ui.pos.groupCaption(com.ubykasir.pos.data.ModifierGroupDto(minSelect = 1, maxSelect = 1)))
+
+        vm.openNewGroup()
+        vm.setGroupDraft(vm.state.value.groupDraft.copy(name = " Level pedas ", rule = com.ubykasir.pos.ui.products.GroupRule.MANY, min = "0", max = "2"))
+        assertEquals("Di kasir tertulis: \"Level pedas · Opsional, maks 2\"", vm.cashierText())
+        // Pratinjau: grup baru tampil hanya setelah ada pilihan bernama, dengan sorotan "Baru".
+        assertNull(vm.preview().second.firstOrNull())
+        vm.setRow(0, vm.state.value.groupDraft.rows[0].copy(name = "SP", price = "2.000"))
+        val (preview, highlight) = vm.preview()
+        assertEquals(listOf("Saus steak", "Level pedas"), com.ubykasir.pos.ui.pos.pickerGroups(preview).map { it.first.name })
+        assertEquals(2000.0, com.ubykasir.pos.ui.pos.pickerGroups(preview)[1].second.single().price)
+        assertEquals(1, highlight.size)
+        assertTrue(vm.dirty())
+        assertTrue(requests.none { it.method != HttpMethod.Get }) // pratinjau tidak menyimpan apa pun
+    }
+
+    @Test
+    fun menuDetailGroupCreateSendsWebBodyOnce() = runTest {
+        val now = setup()
+        route("POST /products/p1/modifier-groups") { "{}" }
+        val vm = menuDetail(now)
+        vm.openNewGroup()
+        vm.setGroupDraft(vm.state.value.groupDraft.copy(name = "Level pedas", rule = com.ubykasir.pos.ui.products.GroupRule.MANY, min = "1", max = "2"))
+        vm.setRow(0, vm.state.value.groupDraft.rows[0].copy(name = "SP"))
+        vm.addRow()
+        vm.setRow(1, vm.state.value.groupDraft.rows[1].copy(name = "PB", price = "12.500"))
+        vm.addRow()
+        vm.setRow(2, vm.state.value.groupDraft.rows[2].copy(name = "TB"))
+        vm.moveRow(2, -1)
+        vm.submitGroup()
+        runCurrent()
+        val posts = requests.filter { it.method == HttpMethod.Post }
+        assertEquals(1, posts.size)
+        assertEquals("/api/v1/products/p1/modifier-groups", posts[0].url.encodedPath)
+        assertEquals("""{"name":"Level pedas","minSelect":1,"maxSelect":2,"options":[{"name":"SP","price":0},{"name":"TB","price":0},{"name":"PB","price":12500}]}""", writeText(posts[0]))
+        assertEquals(com.ubykasir.pos.ui.products.Panel.None, vm.state.value.panel)
+        assertEquals(Toast("Grup pilihan disimpan.", ToastTone.SUCCESS), shown.last())
+
+        // Wajib pilih satu = min 1 maks 1 walau isian angka berisi lain.
+        vm.openNewGroup()
+        vm.setGroupDraft(vm.state.value.groupDraft.copy(name = "Saus", min = "5", max = "9"))
+        vm.setRow(0, vm.state.value.groupDraft.rows[0].copy(name = "BBQ"))
+        vm.submitGroup()
+        runCurrent()
+        assertEquals("""{"name":"Saus","minSelect":1,"maxSelect":1,"options":[{"name":"BBQ","price":0}]}""", writeText(lastWrite()))
+    }
+
+    @Test
+    fun menuDetailGroupValidationMatchesSharedSchema() = runTest {
+        val many = com.ubykasir.pos.ui.products.GroupRule.MANY
+        fun draft(name: String = "Level", min: String = "0", max: String = "1", vararg rows: Pair<String, String> = arrayOf("SP" to "0")) =
+            com.ubykasir.pos.ui.products.GroupDraft(name, many, min, max, rows.mapIndexed { i, (n, p) -> com.ubykasir.pos.ui.products.DraftRow(i, n, p) })
+        fun check(draft: com.ubykasir.pos.ui.products.GroupDraft) = com.ubykasir.pos.ui.products.validateGroup(draft, withRows = true)
+
+        assertEquals("Nama grup wajib diisi", check(draft(name = "  ")).errors.name)
+        assertEquals("Minimal tidak boleh lebih besar dari maksimal", check(draft(min = "2", max = "1", rows = arrayOf("A" to "0", "B" to "0"))).errors.min)
+        assertEquals("Paling banyak harus angka bulat 1 sampai 20.", check(draft(max = "0")).errors.max)
+        assertEquals("Paling banyak harus angka bulat 1 sampai 20.", check(draft(max = "21")).errors.max)
+        assertEquals("Paling sedikit harus angka bulat, 0 atau lebih.", check(draft(min = "-1")).errors.min)
+        assertEquals("Minimal pilih 3, tetapi pilihan hanya 2", check(draft(min = "3", max = "3", rows = arrayOf("A" to "0", "B" to "0"))).errors.min)
+        assertEquals("Isi minimal 1 pilihan", check(draft(rows = emptyArray())).errors.rows)
+        assertEquals("Nama pilihan wajib diisi", check(draft(rows = arrayOf(" " to "0"))).errors.row[0]?.name)
+        assertEquals("Nama tambahan sudah dipakai.", check(draft(rows = arrayOf("Sp" to "0", " sp" to "0"))).errors.row[1]?.name)
+        val money = "Harga harus Rupiah bulat tanpa koma, desimal, atau minus. Contoh: 12.500"
+        listOf("12.5", "-1", "12,5").forEach { assertEquals(money, check(draft(rows = arrayOf("A" to it))).errors.row[0]?.price, it) }
+        assertEquals("Harga wajib diisi. Isi 0 bila gratis.", check(draft(rows = arrayOf("A" to ""))).errors.row[0]?.price)
+        listOf("12.5", "-1", "12,5", "", " ").forEach { assertNull(check(draft(rows = arrayOf("A" to it))).body, it) }
+        assertEquals("""{"name":"Level","minSelect":0,"maxSelect":1,"options":[{"name":"A","price":12500}]}""", check(draft(rows = arrayOf("A" to "12.500"))).body.toString())
+        // Ubah aturan: tanpa daftar pilihan, body name/minSelect/maxSelect.
+        assertEquals("""{"name":"Level","minSelect":0,"maxSelect":3}""", com.ubykasir.pos.ui.products.validateGroup(draft(max = "3", rows = emptyArray()), withRows = false).body.toString())
+
+        // Isian salah: tidak ada panggilan, isian tetap.
+        val vm = menuDetail(setup())
+        vm.openNewGroup()
+        vm.setGroupDraft(vm.state.value.groupDraft.copy(name = "Level"))
+        vm.setRow(0, vm.state.value.groupDraft.rows[0].copy(name = "SP", price = "12,5"))
+        vm.submitGroup()
+        runCurrent()
+        assertTrue(requests.none { it.method != HttpMethod.Get })
+        assertEquals("12,5", vm.state.value.groupDraft.rows[0].price)
+        assertEquals(money, vm.state.value.groupErrors.row[0]?.price)
+    }
+
+    @Test
+    fun menuDetailServerErrorKeepsFormInput() = runTest {
+        val now = setup()
+        routes["POST /products/p1/modifier-groups"] = { HttpStatusCode.Conflict to """{"success":false,"error":{"code":"CONFLICT","message":"Nama grup sudah dipakai"}}""" }
+        routes["POST /products/p1/modifier-options"] = { HttpStatusCode.Conflict to """{"success":false,"error":{"code":"CONFLICT","message":"Nama tambahan sudah dipakai."}}""" }
+        val vm = menuDetail(now)
+        vm.openNewGroup()
+        vm.setGroupDraft(vm.state.value.groupDraft.copy(name = "Saus steak"))
+        vm.setRow(0, vm.state.value.groupDraft.rows[0].copy(name = "BBQ"))
+        vm.submitGroup()
+        runCurrent()
+        assertEquals("Nama grup sudah dipakai", vm.state.value.groupErrors.name)
+        assertEquals("Saus steak", vm.state.value.groupDraft.name)
+        assertEquals("BBQ", vm.state.value.groupDraft.rows[0].name)
+        assertIs<com.ubykasir.pos.ui.products.Panel.Group>(vm.state.value.panel)
+        assertFalse(vm.state.value.saving)
+
+        vm.close()
+        vm.openOption("g1")
+        vm.setOptionDraft(com.ubykasir.pos.ui.products.OptionDraft("Mushroom", "0"))
+        vm.submitOption("g1")
+        runCurrent()
+        assertEquals("Nama tambahan sudah dipakai.", vm.state.value.optionErrors.server)
+        assertEquals("Mushroom", vm.state.value.optionDraft.name)
+    }
+
+    @Test
+    fun menuDetailOptionAndAttachBodiesMatchWeb() = runTest {
+        val now = setup()
+        route("POST /products/p1/modifier-options") { "{}" }
+        route("POST /products/p1/modifier-groups/g2") { "{}" }
+        route("POST /products/p1/modifiers") { "{}" }
+        route("PATCH /modifiers/m4") { "{}" }
+        route("DELETE /modifiers/m4") { "{}" }
+        route("GET /modifiers") { """[{"id":"m4","name":"Basreng","price":5000,"groupId":null},{"id":"m9","name":"Kripik","price":8000,"groupId":null},{"id":"m6","name":"SP","groupId":"g2"},{"id":"m8","name":"Lama","isActive":false}]""" }
+        val vm = menuDetail(now)
+
+        vm.openOption("g1")
+        assertEquals("0", vm.state.value.optionDraft.price) // harga bawaan 0
+        vm.setOptionDraft(com.ubykasir.pos.ui.products.OptionDraft(" Nasi TO ", "5.000"))
+        vm.submitOption("g1")
+        runCurrent()
+        assertEquals("""{"name":"Nasi TO","price":5000,"groupId":"g1"}""", writeText(lastWrite()))
+        assertEquals("/api/v1/products/p1/modifier-options", lastWrite().url.encodedPath)
+
+        vm.openOption(null)
+        vm.setOptionDraft(com.ubykasir.pos.ui.products.OptionDraft("Kentang", "-1"))
+        vm.submitOption(null)
+        runCurrent()
+        assertEquals("Harga harus Rupiah bulat tanpa koma, desimal, atau minus. Contoh: 12.500", vm.state.value.optionErrors.price)
+        vm.setOptionDraft(com.ubykasir.pos.ui.products.OptionDraft("", "6000"))
+        vm.submitOption(null)
+        assertEquals("Nama pilihan wajib diisi", vm.state.value.optionErrors.name)
+        vm.setOptionDraft(com.ubykasir.pos.ui.products.OptionDraft("Kentang", "6000"))
+        vm.submitOption(null)
+        runCurrent()
+        assertEquals("""{"name":"Kentang","price":6000}""", writeText(lastWrite()))
+
+        // Ubah pilihan: PATCH nama dan harga saja; Nonaktifkan = DELETE.
+        val basreng = vm.extras().single { it.id == "m4" }
+        vm.openOption(null, basreng)
+        assertEquals("5000", vm.state.value.optionDraft.price)
+        vm.submitOption(null, "m4")
+        runCurrent()
+        assertEquals("""{"name":"Basreng","price":5000}""", writeText(lastWrite()))
+        assertEquals(HttpMethod.Patch, lastWrite().method)
+        vm.toggleOptionActive(basreng)
+        runCurrent()
+        assertEquals(HttpMethod.Delete, lastWrite().method)
+
+        vm.openNewGroup()
+        vm.setTab("existing")
+        vm.setExistingId("g2")
+        vm.attachExistingGroup()
+        runCurrent()
+        assertEquals("/api/v1/products/p1/modifier-groups/g2", lastWrite().url.encodedPath)
+        assertNull(writeText(lastWrite())) // POST tanpa body, sama dengan web
+
+        vm.openExtras()
+        backgroundScope.launch { vm.modifiers.state.collect {} }
+        runCurrent()
+        // Kandidat: tanpa grup, aktif, belum terpasang di menu ini.
+        assertEquals(listOf("m9"), vm.extraCandidates().map { it.id })
+        vm.toggleExtra("m9", true)
+        vm.attachExtras()
+        runCurrent()
+        assertEquals("/api/v1/products/p1/modifiers", lastWrite().url.encodedPath)
+        assertEquals(HttpMethod.Post, lastWrite().method)
+        assertEquals("""{"modifierIds":["m9"]}""", writeText(lastWrite()))
+    }
+
+    @Test
+    fun menuDetailDetachAndReorderRefetchBeforePut() = runTest {
+        val now = setup()
+        var productReads = 0
+        // Pembacaan kedua: staf lain baru memasang m7; detach tidak boleh menghapusnya.
+        routes["GET /products/p1"] = {
+            productReads++
+            HttpStatusCode.OK to """{"success":true,"data":${if (productReads > 1) steakProduct.replace("{\"id\":\"m4\"", "{\"id\":\"m7\",\"name\":\"Baru\"},{\"id\":\"m4\"") else steakProduct}}"""
+        }
+        var groupReads = 0
+        routes["GET /modifier-groups"] = {
+            groupReads++
+            val latest = if (groupReads > 1) steakGroups.replace("{\"id\":\"m2\"", "{\"id\":\"m3\",\"name\":\"BBQ\",\"price\":0,\"isActive\":true,\"sortOrder\":2},{\"id\":\"m2\"") else steakGroups
+            HttpStatusCode.OK to """{"success":true,"data":$latest}"""
+        }
+        route("PUT /products/p1/modifiers") { "{}" }
+        route("PUT /modifier-groups/g1/modifiers") { "{}" }
+        val vm = menuDetail(now)
+        val readsBefore = productReads
+
+        vm.detachGroup(vm.myGroups()[0])
+        runCurrent()
+        val put = requests.indexOfLast { it.method == HttpMethod.Put }
+        assertEquals(HttpMethod.Get, requests[put - 1].method)
+        assertEquals("/api/v1/products/p1", requests[put - 1].url.encodedPath)
+        assertTrue(productReads > readsBefore)
+        assertEquals("""{"modifierIds":["m7","m4"]}""", writeText(requests[put]))
+        assertEquals(Toast("Saus steak dilepas dari menu ini.", ToastTone.SUCCESS), shown.last())
+
+        // Turunkan Black Pepper: anggota terbaru (m3 dari staf lain) ikut, hanya dua yang ditukar.
+        vm.moveOption(vm.groups.value.data!!.first { it.id == "g1" }, "m1", "m2")
+        runCurrent()
+        val reorder = requests.last { it.method == HttpMethod.Put }
+        assertEquals("/api/v1/modifier-groups/g1/modifiers", reorder.url.encodedPath)
+        assertEquals("/api/v1/modifier-groups", requests[requests.indexOf(reorder) - 1].url.encodedPath)
+        assertEquals("""{"modifierIds":["m2","m3","m1"]}""", writeText(reorder))
+    }
+
+    @Test
+    fun menuDetailGroupMenuActionsAndGroupOrder() = runTest {
+        val now = setup()
+        route("PATCH /modifier-groups/g1") { "{}" }
+        route("PATCH /modifier-groups/g2") { "{}" }
+        route("DELETE /modifier-groups/g3") { "{}" }
+        val vm = menuDetail(now)
+        val saus = vm.myGroups()[0]
+        vm.toggleGroupActive(saus)
+        runCurrent()
+        assertEquals("""{"isActive":false}""", writeText(lastWrite()))
+        assertEquals(Toast("Grup dinonaktifkan.", ToastTone.SUCCESS), shown.last())
+        // Hapus grup hanya untuk grup kosong.
+        assertFalse(vm.canDeleteGroup(saus))
+        val empty = vm.groups.value.data!!.first { it.id == "g3" }
+        assertTrue(vm.canDeleteGroup(empty))
+        vm.deleteGroup(empty)
+        runCurrent()
+        assertEquals(HttpMethod.Delete, lastWrite().method)
+        assertEquals("/api/v1/modifier-groups/g3", lastWrite().url.encodedPath)
+        // Ubah aturan: PATCH name/minSelect/maxSelect.
+        vm.openRule(saus)
+        vm.setGroupDraft(vm.state.value.groupDraft.copy(rule = com.ubykasir.pos.ui.products.GroupRule.MANY, min = "0", max = "2"))
+        vm.submitRule(saus)
+        runCurrent()
+        assertEquals("""{"name":"Saus steak","minSelect":0,"maxSelect":2}""", writeText(lastWrite()))
+    }
+
+    @Test
+    fun menuDetailGatingNotFoundAndLeaveGuard() = runTest {
+        val now = setup()
+        routes["GET /products/p1"] = { HttpStatusCode.NotFound to """{"success":false,"error":{"code":"NOT_FOUND","message":"Produk tidak ditemukan"}}""" }
+        val vm = menuDetail(now, mod = false)
+        assertFalse(vm.modEnabled())
+        assertTrue(vm.product.value.data!!.product == null) // "Menu tidak ditemukan"
+        val owner = StaffDto(id = "s1", role = "OWNER", permissions = listOf("manage_products"))
+        val cashier = StaffDto(id = "s2", role = "CASHIER", permissions = listOf("create_order"))
+        assertTrue(vm.allowed(owner))
+        assertFalse(vm.allowed(cashier))
+
+        // Penjaga keluar: formulir terbuka meminta konfirmasi; tanpa formulir langsung jalan.
+        var left = 0
+        vm.requestLeave { left++ }
+        assertEquals(1, left)
+        vm.openOption(null)
+        vm.requestLeave { left++ }
+        assertEquals(1, left)
+        assertTrue(vm.state.value.leaveAsk)
+        vm.cancelLeave()
+        assertIs<com.ubykasir.pos.ui.products.Panel.Option>(vm.state.value.panel)
+        vm.requestLeave { left++ }
+        vm.confirmLeave()
+        assertEquals(2, left)
+        assertEquals(com.ubykasir.pos.ui.products.Panel.None, vm.state.value.panel)
+    }
+
+    @Test
+    fun productCellOpensDetailOnlyForExpertManager() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        var mod = true
+        route("GET /entitlements") { """{"features":{"mod":$mod,"hpp":true,"inv":true}}""" }
+        route("GET /products") { "[]" }
+        val owner = StaffDto(id = "s1", role = "OWNER", permissions = listOf("manage_products"))
+        val cashier = StaffDto(id = "s2", role = "CASHIER", permissions = listOf("create_order"))
+        val vm = ProductsViewModel(api, toasts, invalidations, now)
+        backgroundScope.launch { vm.entitlements.state.collect {} }
+        runCurrent()
+        assertTrue(vm.canOpenDetail(owner))
+        assertFalse(vm.canOpenDetail(cashier))
+        vm.openDetail(owner, "p1")
+        assertEquals("p1", vm.state.value.detailId)
+        vm.closeDetail()
+        vm.openDetail(cashier, "p1")
+        assertNull(vm.state.value.detailId)
+
+        mod = false
+        vm.entitlements.refresh()
+        runCurrent()
+        assertFalse(vm.canOpenDetail(owner))
+        vm.openDetail(owner, "p1")
+        assertNull(vm.state.value.detailId)
+    }
+
+    @Test
+    fun menuDetailSaveKeepsPanelOpenedDuringSave() = runTest {
+        val now = setup()
+        route("POST /products/p1/modifier-options") { "{}" }
+        val vm = menuDetail(now)
+        vm.openOption("g1")
+        vm.setOptionDraft(com.ubykasir.pos.ui.products.OptionDraft("Nasi TO", "5000"))
+        vm.submitOption("g1")
+        // Selama simpan berjalan pengguna membuka formulir grup baru; selesai simpan tidak boleh menutupnya.
+        vm.openNewGroup()
+        vm.confirmLeave()
+        vm.openNewGroup()
+        assertEquals(com.ubykasir.pos.ui.products.Panel.Group("new"), vm.state.value.panel)
+        runCurrent()
+        assertEquals(Toast("Pilihan ditambahkan.", ToastTone.SUCCESS), shown.last())
+        assertEquals(com.ubykasir.pos.ui.products.Panel.Group("new"), vm.state.value.panel)
+    }
+
+    @Test
+    fun menuDetailDetachUsesLatestMembersAndStopsWhenGroupGone() = runTest {
+        val now = setup()
+        var groupReads = 0
+        // Staf lain menambah m3 ke Saus steak dan memasangnya di menu ini.
+        routes["GET /modifier-groups"] = {
+            groupReads++
+            val latest = if (groupReads > 1) steakGroups.replace("{\"id\":\"m2\"", "{\"id\":\"m3\",\"name\":\"BBQ\",\"price\":0,\"isActive\":true,\"sortOrder\":2},{\"id\":\"m2\"") else steakGroups
+            HttpStatusCode.OK to """{"success":true,"data":$latest}"""
+        }
+        var productReads = 0
+        routes["GET /products/p1"] = {
+            productReads++
+            HttpStatusCode.OK to """{"success":true,"data":${if (productReads > 1) steakProduct.replace("{\"id\":\"m4\"", "{\"id\":\"m3\",\"name\":\"BBQ\",\"groupId\":\"g1\"},{\"id\":\"m4\"") else steakProduct}}"""
+        }
+        route("PUT /products/p1/modifiers") { "{}" }
+        val vm = menuDetail(now)
+        vm.detachGroup(vm.myGroups()[0])
+        runCurrent()
+        assertEquals("""{"modifierIds":["m4"]}""", writeText(requests.last { it.method == HttpMethod.Put }))
+
+        // Grup sudah dihapus di tempat lain: berhenti dengan pesan, tanpa PUT.
+        val saus = vm.groups.value.data!!.first { it.id == "g1" }
+        routes["GET /modifier-groups"] = { HttpStatusCode.OK to """{"success":true,"data":[]}""" }
+        val puts = requests.count { it.method == HttpMethod.Put }
+        vm.moveOption(saus, "m1", "m2")
+        runCurrent()
+        assertEquals(Toast("Grup sudah tidak ada. Muat ulang.", ToastTone.ERROR), shown.last())
+        vm.detachGroup(saus)
+        runCurrent()
+        assertEquals(Toast("Grup sudah tidak ada. Muat ulang.", ToastTone.ERROR), shown.last())
+        assertEquals(puts, requests.count { it.method == HttpMethod.Put })
+    }
+
+    @Test
+    fun menuDetailLegacyDecimalPriceShowsClearMessage() = runTest {
+        val now = setup()
+        routes["GET /products/p1"] = { HttpStatusCode.OK to """{"success":true,"data":${steakProduct.replace("\"price\":5000", "\"price\":1500.5")}}""" }
+        val vm = menuDetail(now)
+        val basreng = vm.extras().single()
+        vm.openOption(null, basreng)
+        assertEquals("1500.5", vm.state.value.optionDraft.price)
+        vm.submitOption(null, basreng.id)
+        assertEquals("Harga lama berdesimal; bulatkan ke Rupiah, contoh 1.500", vm.state.value.optionErrors.price)
+        // Isian lain yang salah tetap memakai pesan umum.
+        vm.setOptionDraft(vm.state.value.optionDraft.copy(price = "12,5"))
+        vm.submitOption(null, basreng.id)
+        assertEquals("Harga harus Rupiah bulat tanpa koma, desimal, atau minus. Contoh: 12.500", vm.state.value.optionErrors.price)
+        runCurrent()
+        assertTrue(requests.none { it.method != HttpMethod.Get })
+    }
 }

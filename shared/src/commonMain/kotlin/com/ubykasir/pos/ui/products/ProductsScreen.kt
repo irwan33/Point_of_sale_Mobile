@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -53,14 +55,14 @@ import com.ubykasir.pos.ui.components.TwoColumns
 import com.ubykasir.pos.ui.shell.mainPadding
 import com.ubykasir.pos.ui.theme.Lv
 
-private fun statusTone(status: String) = when (status) {
+internal fun statusTone(status: String) = when (status) {
     "AVAILABLE" -> BadgeTone.OK
     "LOW", "SETUP" -> BadgeTone.LOW
     "OUT" -> BadgeTone.OUT
     else -> BadgeTone.DEFAULT
 }
 
-private fun statusLabel(status: String) = when (status) {
+internal fun statusLabel(status: String) = when (status) {
     "AVAILABLE" -> "Tersedia"
     "LOW" -> "Menipis"
     "OUT" -> "Habis"
@@ -81,6 +83,13 @@ fun ProductsScreen(staff: StaffDto, vm: ProductsViewModel) {
     val hpp = vm.hppEnabled()
     val manual = vm.manualHpp()
     val products = vm.visibleProducts()
+    val detailId = vm.state.collectAsState().value.detailId
+    if (detailId != null) {
+        MenuDetailScreen(staff, com.ubykasir.pos.ui.koinViewModel<MenuDetailViewModel>("menu-detail-$detailId", detailId), vm)
+        ProductModals(vm)
+        return
+    }
+    val open: ((ProductDto) -> Unit)? = if (vm.canOpenDetail(staff)) { p -> vm.openDetail(staff, p.id) } else null
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sm = maxWidth >= 640.dp
@@ -95,8 +104,8 @@ fun ProductsScreen(staff: StaffDto, vm: ProductsViewModel) {
                 productsState.isLoading -> LoadingState("Memuat produk...")
                 productsState.isError -> ErrorState(description = productsState.error.orEmpty(), onRetry = vm.products::refresh)
                 products.isEmpty() -> EmptyState("Belum ada produk", "Tambahkan produk pertama.")
-                sm -> ProductTable(vm, products, hpp, manual)
-                else -> products.forEach { ProductCard(vm, it, hpp, manual) }
+                sm -> ProductTable(vm, products, hpp, manual, open)
+                else -> products.forEach { ProductCard(vm, it, hpp, manual, open) }
             }
         }
     }
@@ -106,6 +115,11 @@ fun ProductsScreen(staff: StaffDto, vm: ProductsViewModel) {
 private fun hppText(product: ProductDto, manual: Boolean) = product.hpp?.let(::formatIDR) ?: if (manual) "Belum diisi" else "-"
 private fun marginText(product: ProductDto) = product.marginPercent?.let { "${jsNumberString(it)}%" } ?: "-"
 private fun capacityText(product: ProductDto) = if (!product.isTracked) "∞" else if (product.stockStatus == "SETUP") "-" else product.capacity?.let(::jsNumberString) ?: "-"
+
+/** Keputusan pemilik: hanya sel Produk (nama + kategori, min 48dp) membuka Detail menu; kolom lain dan tombol tidak. */
+private fun productCell(p: ProductDto, open: ((ProductDto) -> Unit)?): Modifier =
+    if (open == null) Modifier else Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Buka detail ${p.name}") { open(p) }
 
 @Composable
 private fun Actions(vm: ProductsViewModel, product: ProductDto, hpp: Boolean, manual: Boolean) {
@@ -121,7 +135,7 @@ private fun ChannelSwitch(vm: ProductsViewModel, product: ProductDto, channel: S
     PosSwitch(product.publishedChannels[channel] == true, { vm.toggleChannel(product, channel, it) }, ariaLabel = "Publikasi ${product.name} di $channel")
 
 @Composable
-private fun ProductTable(vm: ProductsViewModel, products: List<ProductDto>, hpp: Boolean, manual: Boolean) {
+private fun ProductTable(vm: ProductsViewModel, products: List<ProductDto>, hpp: Boolean, manual: Boolean, open: ((ProductDto) -> Unit)?) {
     val channels = vm.channels()
     // Kolom mengikuti web: QTY hanya HPP manual; HPP/Margin bila HPP aktif atau manual; Kapasitas/Pembatas hanya HPP resep.
     val columns = buildList {
@@ -142,7 +156,7 @@ private fun ProductTable(vm: ProductsViewModel, products: List<ProductDto>, hpp:
     DataTable(columns.map { it.second }, weights, products.size, widths) { row, column ->
         val p = products[row]
         when (val key = columns[column].first) {
-            "produk" -> Column {
+            "produk" -> Column(productCell(p, open), verticalArrangement = Arrangement.Center) {
                 T(p.name, 11, weight = FontWeight.Bold)
                 T(p.category.name + if (!p.isTracked && !manual) " · tidak dilacak stok" else "", 10, Lv.muted)
             }
@@ -161,11 +175,11 @@ private fun ProductTable(vm: ProductsViewModel, products: List<ProductDto>, hpp:
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ProductCard(vm: ProductsViewModel, p: ProductDto, hpp: Boolean, manual: Boolean) {
+private fun ProductCard(vm: ProductsViewModel, p: ProductDto, hpp: Boolean, manual: Boolean, open: ((ProductDto) -> Unit)?) {
     PosCard(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).then(productCell(p, open)), verticalArrangement = Arrangement.Center) {
                     T(p.name, 13, weight = FontWeight.Bold)
                     T(p.category.name + if (!p.isTracked && !manual) " · tidak dilacak stok" else "", 10, Lv.muted)
                 }

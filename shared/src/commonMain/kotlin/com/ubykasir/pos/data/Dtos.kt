@@ -134,6 +134,18 @@ data class ModifierDto(
 )
 
 /** Grup pilihan P-010: wajib = minSelect >= 1. */
+/** GET /modifier-groups (ModifierGroupResponse): semua pilihan grup, aktif dan nonaktif. */
+@Serializable
+data class ModifierGroupFull(
+    val id: String = "",
+    val name: String = "",
+    val minSelect: Int = 0,
+    val maxSelect: Int = 1,
+    val sortOrder: Int = 0,
+    val isActive: Boolean = true,
+    val modifiers: List<ModifierDto> = emptyList(),
+)
+
 @Serializable
 data class ModifierGroupDto(val id: String = "", val name: String = "", val minSelect: Int = 0, val maxSelect: Int = 1, val sortOrder: Int = 0)
 
