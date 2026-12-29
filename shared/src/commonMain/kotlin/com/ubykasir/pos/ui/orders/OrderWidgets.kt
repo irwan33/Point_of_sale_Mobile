@@ -257,7 +257,7 @@ fun OrderDetailModal(vm: OrderDetailViewModel, orderNo: String, onClose: () -> U
                                     T("${item.quantity}×", 11, weight = FontWeight.Bold)
                                     T(" ${item.name}", 11)
                                 }
-                                val extra = (item.modifiers.map { it.name } + item.note).filter { it.isNotEmpty() }
+                                val extra = (com.ubykasir.pos.data.modifierLabels(item.modifiers) + item.note).filter { it.isNotEmpty() }
                                 if (extra.isNotEmpty()) T(extra.joinToString(" · "), 10, Lv.muted, modifier = Modifier.padding(top = 2.dp))
                             }
                             T(formatIDR(item.lineTotal), 11, weight = FontWeight.Bold, maxLines = 1)

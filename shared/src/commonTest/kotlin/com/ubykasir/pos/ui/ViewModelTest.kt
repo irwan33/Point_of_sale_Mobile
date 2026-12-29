@@ -1271,6 +1271,56 @@ class ViewModelTest {
     }
 
     @Test
+    fun posModifierGroupsGateAddMergeAndReachLocalOrder() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /entitlements") { """{"features":{"mod":true}}""" }
+        val vm = PosViewModel(null, api, toasts, invalidations, now)
+        backgroundScope.launch { vm.entitlements.state.collect {} }
+        runCurrent()
+        val steak = latte.copy(
+            id = "s1", name = "Steak", price = 80_000.0,
+            modifierGroups = listOf(
+                com.ubykasir.pos.data.ModifierGroupDto("g1", "Saus steak", 1, 1, 1),
+                com.ubykasir.pos.data.ModifierGroupDto("g2", "Sambal", 1, 2, 2),
+            ),
+            modifiers = listOf(
+                com.ubykasir.pos.data.ModifierDto("bp", "Black pepper", 0.0, groupId = "g1"),
+                com.ubykasir.pos.data.ModifierDto("sp", "SP", 0.0, groupId = "g2", sortOrder = 1),
+                com.ubykasir.pos.data.ModifierDto("p", "P", 0.0, groupId = "g2", sortOrder = 2),
+                com.ubykasir.pos.data.ModifierDto("up", "Upgrade saus", 7_000.0),
+            ),
+        )
+
+        // Grup wajib kosong: dialog tetap terbuka, tidak ada baris.
+        vm.openProduct(steak)
+        vm.addSelectedProduct()
+        assertEquals(steak, vm.state.value.selectedProduct)
+        assertTrue(vm.state.value.cart.isEmpty())
+
+        // P lalu SP, kemudian SP lalu P: satu baris jumlah 2, Rp174.000.
+        listOf(listOf("bp", "p", "sp", "up"), listOf("up", "sp", "p", "bp")).forEach { ids ->
+            vm.openProduct(steak)
+            ids.forEach(vm::toggleModifier)
+            vm.addSelectedProduct()
+            assertNull(vm.state.value.selectedProduct)
+        }
+        val line = vm.state.value.cart.single()
+        assertEquals(2, line.quantity)
+        assertEquals(174_000.0, vm.totals().subtotal)
+        assertEquals(listOf("Saus steak: Black pepper", "Sambal: SP, P", "Upgrade saus"), line.modifierNames)
+        // Pesanan lokal (struk offline) membawa nama grup; id pilihan dikirim apa adanya.
+        assertEquals(listOf("Saus steak", "Sambal", "Sambal", null), vm.localOrder().items.single().modifiers.map { it.groupName })
+        assertEquals(setOf("bp", "p", "sp", "up"), line.modifierIds.toSet())
+
+        // Pilihan menu belum lengkap: tidak bisa dipesan.
+        vm.openProduct(steak.copy(modifiersIncomplete = true))
+        runCurrent()
+        assertEquals("Pilihan menu belum lengkap.", shown.last().message)
+        assertNull(vm.state.value.selectedProduct)
+    }
+
+    @Test
     fun posOpenPaymentRulesAndMergeIntoOpenOrder() = runTest {
         val now = setup()
         session.signIn("kopisore", "jwt-1")

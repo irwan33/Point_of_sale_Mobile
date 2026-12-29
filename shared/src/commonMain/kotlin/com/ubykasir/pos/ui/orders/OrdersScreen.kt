@@ -258,7 +258,7 @@ private fun OrderPanel(staff: StaffDto, orderNo: String, nav: ShellNav) {
         T("Rincian Item", 14, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             order.items.forEach { item ->
-                val extra = item.modifiers.map { it.name } + listOfNotNull(item.note.takeIf { it.isNotEmpty() })
+                val extra = com.ubykasir.pos.data.modifierLabels(item.modifiers) + listOfNotNull(item.note.takeIf { it.isNotEmpty() })
                 val shape = RoundedCornerShape(12.dp)
                 Row(
                     Modifier.fillMaxWidth().clip(shape).background(Lv.canvas)

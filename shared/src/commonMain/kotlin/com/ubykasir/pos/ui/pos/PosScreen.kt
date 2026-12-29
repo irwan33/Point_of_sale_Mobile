@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -62,6 +63,8 @@ import androidx.compose.ui.unit.em
 import coil3.compose.AsyncImage
 import com.ubykasir.pos.core.model.Domain
 import com.ubykasir.pos.core.money.formatIDR
+import com.ubykasir.pos.core.money.lineUnitPrice
+import com.ubykasir.pos.data.ModifierDto
 import com.ubykasir.pos.core.money.jsNumberString
 import com.ubykasir.pos.data.ProductDto
 import com.ubykasir.pos.data.StaffDto
@@ -78,7 +81,6 @@ import com.ubykasir.pos.ui.components.PathIcon
 import com.ubykasir.pos.ui.components.PosButton
 import com.ubykasir.pos.ui.components.PosInput
 import com.ubykasir.pos.ui.components.PosModal
-import com.ubykasir.pos.ui.components.PosSwitch
 import com.ubykasir.pos.ui.components.SelectField
 import com.ubykasir.pos.ui.components.T
 import com.ubykasir.pos.ui.components.lineIcon
@@ -561,23 +563,19 @@ private fun OrderPanel(vm: PosViewModel, staff: StaffDto, addTo: String?, addTar
 @Composable
 private fun ModifierPicker(vm: PosViewModel, product: ProductDto) {
     val state by vm.state.collectAsState()
+    val missing = missingGroups(product, state.selectedModifiers)
     PosModal(vm::closeProduct, title = product.name, description = "Pilih tambahan. Stok dihitung sesuai pilihan.", maxWidth = 384.dp, footer = {
         PosButton("Batal", vm::closeProduct, Modifier.weight(1f), variant = ButtonVariant.GHOST)
-        PosButton("Tambah ke order", vm::addSelectedProduct, Modifier.weight(1f), variant = ButtonVariant.DARK)
+        PosButton("Tambah ke order", vm::addSelectedProduct, Modifier.weight(1f), variant = ButtonVariant.DARK, enabled = missing.isEmpty())
     }) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column {
-                product.modifiers.forEach { modifier ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            T(modifier.name, 11)
-                            T("+${formatIDR(modifier.price)}", 10, Lv.muted, modifier = Modifier.padding(start = 4.dp))
-                        }
-                        PosSwitch(modifier.id in state.selectedModifiers, { vm.toggleModifier(modifier.id) }, modifier.name)
-                    }
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Lv.line))
-                }
+            pickerGroups(product).forEach { (group, choices) ->
+                ChoiceSection(vm, product, group.name, groupCaption(group), choices, state.selectedModifiers, radio = isRadio(group))
             }
+            ungroupedModifiers(product).takeIf { it.isNotEmpty() }?.let { ChoiceSection(vm, product, "Tambahan", null, it, state.selectedModifiers, radio = false) }
+            val unit = lineUnitPrice(product.price, chosenModifiers(product, state.selectedModifiers).map { it.price })
+            SummaryRow("Harga", formatIDR(unit * state.itemQuantity))
+            if (missing.isNotEmpty()) T("Pilih dulu: ${missing.joinToString(", ")}", 11, Lv.out)
             Field("Catatan item") { PosInput(state.itemNote, vm::setItemNote, placeholder = "Contoh: less ice", label = "Catatan item") }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 SmallStep("−") { vm.setItemQuantity(maxOf(1, state.itemQuantity - 1)) }
@@ -585,6 +583,45 @@ private fun ModifierPicker(vm: PosViewModel, product: ProductDto) {
                 SmallStep("+") { vm.setItemQuantity(state.itemQuantity + 1) }
             }
         }
+    }
+}
+
+@Composable
+private fun ChoiceSection(vm: PosViewModel, product: ProductDto, title: String, caption: String?, choices: List<ModifierDto>, selected: List<String>, radio: Boolean) {
+    Column {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            T(title, 12, weight = FontWeight.SemiBold)
+            if (caption != null) T(caption, 10, Lv.muted)
+        }
+        choices.forEach { choice ->
+            val checked = choice.id in selected
+            val enabled = !choiceDisabled(product, selected, choice.id)
+            // Seperti web: grup maks 1 = tombol radio, lainnya kotak centang; seluruh baris bisa diketuk, nama ditulis sekali.
+            Row(
+                Modifier.fillMaxWidth().toggleable(checked, enabled, if (radio) Role.RadioButton else Role.Checkbox) { vm.toggleModifier(choice.id) }
+                    .padding(vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ChoiceMark(checked, enabled, radio)
+                T(choice.name, 11, if (enabled) Lv.ink else Lv.muted, modifier = Modifier.weight(1f))
+                if (choice.price != 0.0) T("+${formatIDR(choice.price)}", 10, Lv.muted)
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Lv.line))
+        }
+    }
+}
+
+@Composable
+private fun ChoiceMark(checked: Boolean, enabled: Boolean, radio: Boolean) {
+    val shape = if (radio) CircleShape else RoundedCornerShape(4.dp)
+    val color = (if (checked) Lv.action else Lv.muted).copy(alpha = if (enabled) 1f else 0.4f)
+    Box(
+        Modifier.size(18.dp).clip(shape).border(2.dp, color, shape).background(if (checked && !radio) color else Color.Transparent),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked && radio) Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        if (checked && !radio) T("✓", 10, Color.White, weight = FontWeight.Bold)
     }
 }
 

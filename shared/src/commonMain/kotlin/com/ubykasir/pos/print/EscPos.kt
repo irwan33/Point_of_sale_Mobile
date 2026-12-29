@@ -9,6 +9,7 @@ import com.ubykasir.pos.core.money.receiptNumber
 import com.ubykasir.pos.data.OrderDto
 import com.ubykasir.pos.data.OrderItemDto
 import com.ubykasir.pos.data.ReceiptResponse
+import com.ubykasir.pos.data.modifierLabels
 import com.ubykasir.pos.ui.reports.ClosingPrint
 import com.ubykasir.pos.ui.reports.receiptGroups
 import kotlinx.datetime.TimeZone
@@ -86,6 +87,8 @@ fun receiptLines(data: ReceiptResponse, zone: TimeZone = TimeZone.currentSystemD
     rule()
     order.items.forEach {
         row("${it.quantity}× ${it.name}", formatIDR(it.lineTotal))
+        // P-010c: pilihan (termasuk Rp0) menjelaskan selisih harga baris.
+        modifierLabels(it.modifiers, "+ ").forEach { label -> text("  $label") }
         if (it.note.isNotBlank()) text("  Catatan: ${it.note}")
     }
     rule()
@@ -118,7 +121,7 @@ fun kitchenLines(title: String, order: OrderDto, items: List<OrderItemDto>, zone
     rule()
     items.forEach { item ->
         wrap(printable("${item.quantity}x ${item.name}"), COLUMNS).forEach { all += PrintLine(it, bold = true) }
-        item.modifiers.forEach { text("  + ${it.name}") }
+        modifierLabels(item.modifiers, "+ ").forEach { text("  $it") }
         if (item.note.isNotBlank()) text("  Catatan: ${item.note}")
     }
     if (order.note.isNotBlank()) { rule(); text("Catatan: ${order.note}") }

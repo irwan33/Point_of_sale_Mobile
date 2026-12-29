@@ -29,6 +29,9 @@ import com.ubykasir.pos.data.OrderLineBody
 import com.ubykasir.pos.data.OrderSummaryDto
 import com.ubykasir.pos.data.PosApi
 import com.ubykasir.pos.data.ProductDto
+import com.ubykasir.pos.data.ModifierDto
+import com.ubykasir.pos.data.ModifierGroupDto
+import com.ubykasir.pos.data.modifierLabels
 import com.ubykasir.pos.data.StoreDto
 import com.ubykasir.pos.data.apiErrorMessage
 import com.ubykasir.pos.ui.state.Invalidations
@@ -63,9 +66,12 @@ data class CartLine(
     val unitPrice: Double,
     val quantity: Int,
     val modifierIds: List<String>,
-    val modifierNames: List<String>,
+    /** Disalin ke pesanan lokal (struk/tiket offline) dengan nama grup. */
+    val modifiers: List<OrderItemModifierDto>,
     val note: String,
-)
+) {
+    val modifierNames: List<String> get() = modifierLabels(modifiers)
+}
 
 // pos/page.tsx PAYMENT_METHODS
 val POS_PAYMENT_METHODS = listOf("CASH", "QRIS", "CARD", "UNPAID", "COMPLIMENT")
@@ -88,6 +94,61 @@ const val MAX_ITEM_NOTE_LENGTH = 120
 /** Kunci gabung baris keranjang: produk + modifier + catatan (pos/page.tsx). */
 fun cartLineKey(productId: String, modifierIds: List<String>, note: String): String =
     "$productId|${modifierIds.sorted().joinToString(",")}|$note"
+
+// Aturan pemilih grup P-010c (apps/web/lib/modifier-picker.ts); server tetap penjaga terakhir.
+/** Maks 1 = radio: memilih mengganti pilihan lain di grup. */
+fun isRadio(group: ModifierGroupDto) = group.maxSelect == 1
+
+private val byOrder = compareBy<ModifierDto>({ it.sortOrder }, { it.name.lowercase() })
+
+fun groupCaption(group: ModifierGroupDto): String = when {
+    group.minSelect == 0 -> "Opsional, maks ${group.maxSelect}"
+    group.minSelect == group.maxSelect -> "Wajib pilih ${group.minSelect}"
+    else -> "Pilih ${group.minSelect} sampai ${group.maxSelect}"
+}
+
+/** Grup berurutan beserta pilihannya (urut sortOrder); grup tanpa pilihan tertaut tidak tampil. */
+fun pickerGroups(product: ProductDto): List<Pair<ModifierGroupDto, List<ModifierDto>>> =
+    product.modifierGroups.sortedWith(compareBy({ it.sortOrder }, { it.name.lowercase() }))
+        .map { group -> group to product.modifiers.filter { it.isActive && it.groupId == group.id }.sortedWith(byOrder) }
+        .filter { it.second.isNotEmpty() }
+
+/** Tanpa grup: bagian "Tambahan" (seperti web). Pilihan nonaktif atau dari grup yang tidak dikirim (nonaktif) tidak bisa dipilih. */
+fun ungroupedModifiers(product: ProductDto): List<ModifierDto> =
+    product.modifiers.filter { it.isActive && it.groupId == null }
+
+private fun groupOf(product: ProductDto, id: String): ModifierGroupDto? =
+    product.modifiers.firstOrNull { it.id == id }?.groupId?.let { gid -> product.modifierGroups.firstOrNull { it.id == gid } }
+
+private fun selectedIn(product: ProductDto, group: ModifierGroupDto, selected: List<String>): Int =
+    product.modifiers.count { it.groupId == group.id && it.id in selected }
+
+/** Mengetuk pilihan terpilih = melepasnya (seperti web); lainnya kotak centang yang berhenti di maksimal. */
+fun toggleChoice(product: ProductDto, selected: List<String>, id: String): List<String> {
+    val group = groupOf(product, id)
+    if (id in selected) return selected - id
+    return when {
+        group == null -> selected + id
+        isRadio(group) -> selected.filter { s -> product.modifiers.none { it.id == s && it.groupId == group.id } } + id
+        selectedIn(product, group, selected) >= group.maxSelect -> selected
+        else -> selected + id
+    }
+}
+
+fun choiceDisabled(product: ProductDto, selected: List<String>, id: String): Boolean {
+    val group = groupOf(product, id) ?: return false
+    return id !in selected && !isRadio(group) && selectedIn(product, group, selected) >= group.maxSelect
+}
+
+/** Nama grup wajib yang belum terpenuhi, urut tampil. */
+fun missingGroups(product: ProductDto, selected: List<String>): List<String> =
+    pickerGroups(product).filter { (group, _) -> selectedIn(product, group, selected) < group.minSelect }.map { it.first.name }
+
+/** Pilihan untuk baris keranjang: urut grup lalu pilihan, "Tambahan" di akhir; groupName ikut ke struk offline. */
+fun chosenModifiers(product: ProductDto, modifierIds: List<String>): List<OrderItemModifierDto> =
+    (pickerGroups(product).flatMap { (group, choices) -> choices.map { it to group.name } } + ungroupedModifiers(product).map { it to null })
+        .filter { it.first.id in modifierIds }
+        .map { (m, group) -> OrderItemModifierDto(modifierId = m.id, name = m.name, price = m.price, groupName = group) }
 
 data class PosState(
     val category: String = "All",
@@ -207,7 +268,7 @@ class PosViewModel(
     }
 
     fun posProducts(): List<ProductDto> = products.value.data.orEmpty().filter {
-        it.isActive && it.publishedChannels["POS"] == true && it.stockStatus != "SETUP"
+        it.isActive && it.publishedChannels["POS"] == true && it.stockStatus != "SETUP" && !it.modifiersIncomplete
     }
 
     fun categories(): List<String> = listOf("All") + posProducts().map { it.category.name }.distinct()
@@ -292,6 +353,10 @@ class PosViewModel(
             toasts.show(if (product.stockStatus == "OUT") "Produk sedang habis." else "Resep produk belum lengkap.", ToastTone.ERROR)
             return
         }
+        if (product.modifiersIncomplete) {
+            toasts.show("Pilihan menu belum lengkap.", ToastTone.ERROR)
+            return
+        }
         // Tanpa fitur modifier (BASIC) pemilih modifier tidak pernah dibuka.
         if (product.modifiers.isEmpty() || !modifiersEnabled) {
             addLine(product, emptyList(), 1, "")
@@ -300,8 +365,8 @@ class PosViewModel(
         _state.update { it.copy(selectedProduct = product, selectedModifiers = emptyList(), itemNote = "", itemQuantity = 1) }
     }
     fun closeProduct() = _state.update { it.copy(selectedProduct = null) }
-    fun toggleModifier(id: String) = _state.update {
-        it.copy(selectedModifiers = if (id in it.selectedModifiers) it.selectedModifiers - id else it.selectedModifiers + id)
+    fun toggleModifier(id: String) = _state.update { s ->
+        s.selectedProduct?.let { s.copy(selectedModifiers = toggleChoice(it, s.selectedModifiers, id)) } ?: s
     }
     fun setItemNote(value: String) = _state.update { it.copy(itemNote = value.take(MAX_ITEM_NOTE_LENGTH)) }
     fun setItemQuantity(value: Int) = _state.update { it.copy(itemQuantity = value) }
@@ -309,12 +374,13 @@ class PosViewModel(
     fun addSelectedProduct() {
         val s = _state.value
         val product = s.selectedProduct ?: return
+        if (missingGroups(product, s.selectedModifiers).isNotEmpty()) return
         addLine(product, s.selectedModifiers, s.itemQuantity, s.itemNote.trim())
         _state.update { it.copy(selectedProduct = null) }
     }
 
     fun addLine(product: ProductDto, modifierIds: List<String>, quantity: Int, lineNote: String) {
-        val modifiers = product.modifiers.filter { it.id in modifierIds }
+        val modifiers = chosenModifiers(product, modifierIds)
         val unitPrice = lineUnitPrice(product.price, modifiers.map { it.price })
         val key = cartLineKey(product.id, modifierIds, lineNote)
         _state.update { s ->
@@ -323,7 +389,7 @@ class PosViewModel(
                 cart = if (existing) {
                     s.cart.map { if (it.key == key) it.copy(quantity = it.quantity + quantity) else it }
                 } else {
-                    s.cart + CartLine(key, product.id, product.name, product.imageUrl, unitPrice, quantity, modifierIds, modifiers.map { it.name }, lineNote)
+                    s.cart + CartLine(key, product.id, product.name, product.imageUrl, unitPrice, quantity, modifierIds, modifiers, lineNote)
                 },
             )
         }
@@ -517,7 +583,7 @@ class PosViewModel(
             items = s.cart.map { line ->
                 OrderItemDto(
                     productId = line.productId, name = line.name, unitPrice = line.unitPrice, quantity = line.quantity, note = line.note,
-                    lineTotal = line.unitPrice * line.quantity, modifiers = line.modifierNames.map { OrderItemModifierDto(name = it) },
+                    lineTotal = line.unitPrice * line.quantity, modifiers = line.modifiers,
                 )
             },
         )
