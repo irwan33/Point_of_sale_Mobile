@@ -334,8 +334,9 @@ private fun ColumnScope.PhoneLayout(vm: PosViewModel, staff: StaffDto) {
 
 @Composable
 private fun LineExtra(vm: PosViewModel, index: Int, line: CartLine, size: Int) {
-    val extra = (line.modifierNames + line.note).filter { it.isNotEmpty() }
-    if (extra.isNotEmpty()) T(extra.joinToString(" · "), size, Lv.muted, maxLines = 1)
+    // Tidak dipotong: kasir harus bisa memeriksa semua pilihan dan catatan sebelum mengirim ke dapur.
+    if (line.modifierNames.isNotEmpty()) T(line.modifierNames.joinToString(" · "), size, Lv.muted)
+    if (line.note.isNotEmpty()) T("Catatan: ${line.note}", size, Lv.ink)
     Text(
         if (line.note.isEmpty()) "+ Catatan" else "Ubah catatan",
         Modifier.clickable(role = Role.Button) { vm.openLineNote(index) }.padding(vertical = 4.dp).semantics { contentDescription = "Catatan ${line.name}" },
@@ -459,6 +460,7 @@ private fun ColumnScope.TabletLayout(vm: PosViewModel, staff: StaffDto, lg: Bool
 @Composable
 private fun Catalog(vm: PosViewModel, modifier: Modifier, small: Boolean = false) {
     vm.products.state.collectAsState().value // berlangganan agar daftar ikut diperbarui saat produk berubah
+    vm.state.collectAsState().value // kategori dan pencarian: tanpa ini grid tablet baru berubah saat produk dimuat ulang
     val visible = vm.visibleProducts()
     BoxWithConstraints(modifier) {
         val columns = if (small || maxWidth >= 1280.dp - 380.dp - 64.dp) 3 else 2

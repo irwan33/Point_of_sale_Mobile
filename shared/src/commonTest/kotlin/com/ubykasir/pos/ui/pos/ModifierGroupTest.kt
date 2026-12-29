@@ -43,6 +43,15 @@ class ModifierGroupTest {
     }
 
     @Test
+    fun extrasAreSortedTheSameForEveryProduct() {
+        // Server bisa mengirim urutan tautan berbeda per produk; "Tambahan" tetap urut sortOrder lalu nama.
+        val product = ProductDto(id = "x", name = "X", price = 10_000.0, modifiers = listOf(
+            ModifierDto("k", "Ekstra kentang", 6_000.0), ModifierDto("b", "Basreng", 5_000.0), ModifierDto("m", "Ekstra saus madura", 3_000.0),
+        ))
+        assertEquals(listOf("Basreng", "Ekstra kentang", "Ekstra saus madura"), ungroupedModifiers(product).map { it.name })
+    }
+
+    @Test
     fun inactiveChoicesAndChoicesOfHiddenGroupsAreNotOffered() {
         // Server tidak mengirim grup nonaktif di modifierGroups; pilihannya tidak boleh jatuh ke "Tambahan".
         val stale = steak.copy(

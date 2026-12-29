@@ -115,7 +115,7 @@ fun pickerGroups(product: ProductDto): List<Pair<ModifierGroupDto, List<Modifier
 
 /** Tanpa grup: bagian "Tambahan" (seperti web). Pilihan nonaktif atau dari grup yang tidak dikirim (nonaktif) tidak bisa dipilih. */
 fun ungroupedModifiers(product: ProductDto): List<ModifierDto> =
-    product.modifiers.filter { it.isActive && it.groupId == null }
+    product.modifiers.filter { it.isActive && it.groupId == null }.sortedWith(byOrder)
 
 private fun groupOf(product: ProductDto, id: String): ModifierGroupDto? =
     product.modifiers.firstOrNull { it.id == id }?.groupId?.let { gid -> product.modifierGroups.firstOrNull { it.id == gid } }

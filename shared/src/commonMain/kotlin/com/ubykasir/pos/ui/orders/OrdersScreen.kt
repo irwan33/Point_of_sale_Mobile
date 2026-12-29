@@ -269,7 +269,8 @@ private fun OrderPanel(staff: StaffDto, orderNo: String, nav: ShellNav) {
                     Mono("${item.quantity}x", 13, modifier = Modifier.width(28.dp))
                     Column(Modifier.weight(1f)) {
                         T(item.name, 14, maxLines = 1)
-                        T((extra + "${itemRound(order, item)} · ${timeOf(item.createdAt)}").joinToString(" · "), 11, Lv.muted, maxLines = 1)
+                        if (extra.isNotEmpty()) T(extra.joinToString(" · "), 11, Lv.muted)
+                        T("${itemRound(order, item)} · ${timeOf(item.createdAt)}", 11, Lv.muted, maxLines = 1)
                     }
                     Mono(formatIDR(item.lineTotal), 12, weight = FontWeight.SemiBold)
                 }
