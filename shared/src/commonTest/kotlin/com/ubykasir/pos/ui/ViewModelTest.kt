@@ -60,6 +60,7 @@ import com.ubykasir.pos.ui.orders.itemEditRules
 import com.ubykasir.pos.ui.orders.statusPill
 import com.ubykasir.pos.ui.pos.PosEvent
 import com.ubykasir.pos.ui.pos.PosViewModel
+import com.ubykasir.pos.ui.pos.MAX_ITEM_NOTE_LENGTH
 import com.ubykasir.pos.ui.state.Invalidations
 import com.ubykasir.pos.ui.state.Now
 import com.ubykasir.pos.ui.state.Toast
@@ -1225,6 +1226,51 @@ class ViewModelTest {
     }
 
     @Test
+    fun posCartLineNoteEditsClearsAndMerges() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        val vm = PosViewModel(null, api, toasts, invalidations, now)
+        val plain = latte.copy(modifiers = emptyList())
+
+        // Produk tanpa modifier: satu ketukan masuk keranjang tanpa catatan.
+        vm.openProduct(plain)
+        assertNull(vm.state.value.selectedProduct)
+        vm.openLineNote(0)
+        vm.setNoteDraft("  matang  ")
+        vm.saveLineNote()
+        assertNull(vm.state.value.noteLine)
+        assertEquals("matang", vm.state.value.cart.single().note)
+        assertEquals("p1||matang", vm.state.value.cart.single().key)
+
+        // Ketukan lagi menambah baris TANPA catatan; catatan beda tidak digabung.
+        vm.openProduct(plain)
+        vm.openProduct(plain)
+        assertEquals(listOf("matang" to 1, "" to 2), vm.state.value.cart.map { it.note to it.quantity })
+        vm.setLineNote(1, "setengah")
+        assertEquals(listOf("matang" to 1, "setengah" to 2), vm.state.value.cart.map { it.note to it.quantity })
+
+        // Dibuat sama dengan baris lain: digabung, jumlah dijumlah, total item tetap.
+        vm.setLineNote(1, " matang")
+        assertEquals(listOf("matang" to 3), vm.state.value.cart.map { it.note to it.quantity })
+        assertEquals(3, vm.state.value.itemCount)
+
+        // Hanya spasi = kosong; batal tidak mengubah apa pun.
+        vm.setLineNote(0, "   ")
+        assertEquals("" to "p1||", vm.state.value.cart.single().let { it.note to it.key })
+        vm.openLineNote(0)
+        vm.setNoteDraft("x")
+        vm.closeLineNote()
+        assertEquals("", vm.state.value.cart.single().note)
+
+        // Kolom menolak ketikan ke-121.
+        vm.setNoteDraft("a".repeat(121))
+        assertEquals(MAX_ITEM_NOTE_LENGTH, vm.state.value.noteDraft.length)
+        vm.setLineNote(0, "b".repeat(130))
+        assertEquals(120, vm.state.value.cart.single().note.length)
+        assertEquals(60_000.0, vm.totals().subtotal)
+    }
+
+    @Test
     fun posOpenPaymentRulesAndMergeIntoOpenOrder() = runTest {
         val now = setup()
         session.signIn("kopisore", "jwt-1")
@@ -1432,6 +1478,7 @@ class ViewModelTest {
         assertTrue(offline.offline.value)
 
         vm.addLine(latte, emptyList(), 2, "")
+        vm.setLineNote(0, " matang ")
         val key = vm.state.value.idempotencyKey
         val total = vm.totals().total
         vm.createOrder(isPhone = false)
@@ -1443,11 +1490,12 @@ class ViewModelTest {
         assertEquals(key, queued.body.idempotencyKey)
         assertEquals(total, queued.total)
         assertEquals(queued.createdAt, queued.body.offlineAt)
+        assertEquals("matang", queued.body.lines.single().note)
         assertEquals(queued.tempNo, vm.state.value.confirmedOrder?.orderNo)
         assertTrue(vm.state.value.cart.isEmpty())
         assertTrue(vm.state.value.idempotencyKey != key)
         assertTrue(shown.any { it.message == "Offline: pesanan ${queued.tempNo} disimpan dan dikirim otomatis saat online." })
-        assertTrue(sent.any { (id, text) -> id == "KASIR" && queued.tempNo in text && "Kopi Sore" in text && "Latte" in text }, sent.toString())
+        assertTrue(sent.any { (id, text) -> id == "KASIR" && queued.tempNo in text && "Kopi Sore" in text && "Latte" in text && "Catatan: matang" in text }, sent.toString())
 
         // Masih offline: antrean tetap. Online lagi: dikirim dengan kunci dan jam penjualan yang sama, lalu dihapus.
         offline.syncOnce()
@@ -1457,6 +1505,7 @@ class ViewModelTest {
         val body = requests.last { it.url.encodedPath.endsWith("/orders") }.json()
         assertEquals(key, body["idempotencyKey"]?.jsonPrimitive?.content)
         assertEquals(queued.createdAt, body["offlineAt"]?.jsonPrimitive?.content)
+        assertEquals("matang", body["lines"]!!.jsonArray.single().jsonObject["note"]!!.jsonPrimitive.content)
         assertTrue(offline.pending.value.isEmpty())
         runCurrent()
         assertTrue(shown.any { it.message == "1 pesanan offline tersinkron." }, shown.toString())

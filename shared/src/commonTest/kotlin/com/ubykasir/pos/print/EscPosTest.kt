@@ -62,6 +62,27 @@ class EscPosTest {
     }
 
     @Test
+    fun orderReceiptPrintsItemNoteOnlyUnderNotedItem() {
+        val data = ReceiptResponse(
+            order = OrderDto(
+                orderNo = "KS-0043", createdAt = "2026-12-10T06:30:00Z", typeLabel = "Bawa pulang",
+                items = listOf(
+                    OrderItemDto(id = "1", name = "Steak", quantity = 2, lineTotal = 100_000.0, note = "matang 😀"),
+                    OrderItemDto(id = "2", name = "Teh", quantity = 1, lineTotal = 5_000.0),
+                ),
+                subtotal = 105_000.0, total = 105_000.0, paymentStatusLabel = "Lunas",
+            ),
+            store = ReceiptStore(name = "Steak Pak", address = "", city = "", phone = ""),
+            receipt = null,
+        )
+        val lines = receiptLines(data, TimeZone.UTC).map { it.text }
+        val steak = lines.indexOf(r("2x Steak", "Rp100.000"))
+        assertEquals("  Catatan: matang ??", lines[steak + 1])
+        assertEquals(r("1x Teh", "Rp5.000"), lines[steak + 2])
+        assertEquals(1, lines.count { "Catatan" in it })
+    }
+
+    @Test
     fun closingReceiptFollowsClosingReceiptTsx() {
         val data = DailyClosing(
             totalAmount = 132_000.0, transactions = 3, unpaidCount = 1, firstOrderAt = "2026-12-10T01:05:00Z", items = 5.0,
