@@ -376,3 +376,8 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 ## Produk: filter Aktif/Nonaktif dan hapus permanen (2026-12-31, belum dirilis)
 - Mengikuti web: filter Aktif/Nonaktif, tombol Aktifkan, Nonaktifkan (dulu "Hapus"), dan Hapus permanen (popup konfirmasi) lewat `DELETE /products/:id/permanent` (butuh web/API terbaru di production).
 - Tes 121/0; dicoba di emulator tablet. Masuk rilis 0.1.4 bersama perubahan lain (belum ada versi baru).
+
+## Rilis 0.1.4 (versionCode 5), 2026-12-31
+- Isi sejak 0.1.3: Produk & HPP punya filter Aktif/Nonaktif, tombol Aktifkan, Nonaktifkan (dulu "Hapus"), dan Hapus permanen dengan popup konfirmasi. Hapus permanen butuh API production terbaru (sudah di-deploy 13:35 WIB, main web d8a561f).
+- Belum ada di APK (ada di web): nomor meja manual, layanan yang bisa diubah saat bayar, foto QRIS, impor CSV ganti seluruh menu, login email untuk kasir dan dapur.
+- `assembleRelease` 14563464 byte, sertifikat SHA-256 fc998235…096210eea (sama dengan 0.1.3, memperbarui tanpa uninstall), package com.ubykasir.pos, tidak debuggable, dex memuat teks fitur baru. Tes 121/0. Berkas: ~/Downloads/ubykasir-0.1.4.apk.
