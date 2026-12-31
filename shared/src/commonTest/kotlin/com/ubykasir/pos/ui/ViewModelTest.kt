@@ -170,12 +170,24 @@ class ViewModelTest {
         setup()
         assertEquals(AuthState.NeedsStore, AppViewModel(api, session).also { advanceUntilIdle() }.state.value)
 
+        // Dibuka ulang saat online: selalu mulai dari pilih peran, sesi lama dicabut di server dan perangkat.
         session.signIn("kopisore", "jwt-1")
         route("GET /auth/me") { """{"id":"st1","name":"Rina","role":"CASHIER"}""" }
-        val signedIn = AppViewModel(api, session).also { advanceUntilIdle() }.state.value
+        route("POST /auth/logout") { "null" }
+        assertEquals(AuthState.SignedOut("kopisore"), AppViewModel(api, session).also { advanceUntilIdle() }.state.value)
+        assertNull(secure.values["pos.token"])
+        assertEquals("Bearer jwt-1", requests.last { it.url.encodedPath.endsWith("/auth/logout") }.headers[HttpHeaders.Authorization])
+
+        // Setelah login akun (handoff), reload() memuat staf tanpa memaksa pilih peran lagi.
+        val vm = AppViewModel(api, session).also { advanceUntilIdle() }
+        session.signIn("kopisore", "jwt-2")
+        vm.reload()
+        advanceUntilIdle()
+        val signedIn = vm.state.value
         assertIs<AuthState.SignedIn>(signedIn)
         assertEquals("Rina", signedIn.staff.name)
 
+        session.signIn("kopisore", "jwt-3")
         // Gagal apa pun saat /auth/me berarti token dihapus, sama dengan auth-provider.tsx.
         routes.remove("GET /auth/me")
         val app = AppViewModel(api, session).also { advanceUntilIdle() }

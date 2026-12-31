@@ -30,15 +30,27 @@ class AppViewModel(private val api: PosApi, private val session: Session, privat
     init {
         viewModelScope.launch {
             session.load()
-            resolve()
+            resolve(coldStart = true)
         }
     }
 
-    private suspend fun resolve() {
+    /**
+     * Aplikasi dibuka ulang (update atau dimatikan) saat online: selalu mulai dari pilih peran, sesi lama dicabut.
+     * Offline tidak bisa login PIN, jadi sesi terakhir tetap dipakai agar kasir bisa jualan dan pesanan offline tersimpan.
+     */
+    private suspend fun endSessionIfOnline(): Boolean {
+        val token = session.token.value ?: return false
+        try { api.me() } catch (_: Exception) { return false }
+        try { api.logout(token) } catch (_: Exception) {}
+        session.signOut()
+        return true
+    }
+
+    private suspend fun resolve(coldStart: Boolean = false) {
         val slug = session.tenantSlug.value
         _state.value = when {
             slug == null -> AuthState.NeedsStore
-            session.token.value == null -> AuthState.SignedOut(slug)
+            session.token.value == null || (coldStart && endSessionIfOnline()) -> AuthState.SignedOut(slug)
             else -> try {
                 AuthState.SignedIn(slug, offline?.cached("me", StaffDto.serializer()) { api.me() } ?: api.me())
             } catch (error: Exception) {
