@@ -367,3 +367,8 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - `assembleRelease` 14.563.464 byte, sertifikat SHA-256 fc998235…096210eea (sama dengan 0.1.1, jadi memperbarui tanpa uninstall), package com.ubykasir.pos, tidak debuggable. Tes 118/0.
 - Salinan untuk dipasang: `~/Downloads/ubykasir-0.1.2.apk`. Server produksi sudah memuat migrasi grup pilihan dan ongkir (deploy web 22.49 WIB).
 - Belum diuji: APK rilis ini di perangkat terhadap produksi (login oleh pemilik).
+
+## Rilis 0.1.3 (versionCode 4), 2026-12-31
+- Isi sejak 0.1.2: buka ulang aplikasi selalu ke pilih peran saat online (offline tetap seperti dulu); daftar produk, kategori, bahan, meja, staf membaca semua halaman (lebih dari 100 data).
+- Belum ada di APK (ada di web): nomor meja manual, layanan yang bisa diubah saat bayar, foto QRIS, impor CSV ganti seluruh menu, login email untuk kasir dan dapur.
+- `assembleRelease` 14563464 byte, sertifikat SHA-256 fc998235…096210eea (sama dengan 0.1.2, memperbarui tanpa uninstall), package com.ubykasir.pos, tidak debuggable. Tes 120/0. Berkas: ~/Downloads/ubykasir-0.1.3.apk.
