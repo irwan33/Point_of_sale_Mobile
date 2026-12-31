@@ -68,7 +68,7 @@ class PosApi(private val client: ApiClient) {
     suspend fun addHoliday(body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/store/holidays", body)
     suspend fun deleteHoliday(id: String): JsonElement = client.request(HttpMethod.Delete, "/store/holidays/${id.encodeURLPathPart()}", serializer<JsonElement>()).data
     suspend fun updateReceipt(body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/store/receipt", body)
-    suspend fun staffList(): List<StaffDto> = client.get("/staff?limit=100")
+    suspend fun staffList(): List<StaffDto> = allPages("/staff")
     suspend fun createStaff(body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/staff", body)
     suspend fun setStaffStatus(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/staff/${id.encodeURLPathPart()}/status", body)
     suspend fun setStaffPin(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Post, "/staff/${id.encodeURLPathPart()}/pin", body)
@@ -99,8 +99,8 @@ class PosApi(private val client: ApiClient) {
     suspend fun tableQrSheet(): List<TableQrItem> = client.get("/tables/qr-sheet")
 
     // Produk & HPP (apps/web/app/app/products).
-    suspend fun manageProducts(): List<ProductDto> = client.get("/products?limit=100&includeInactive=true")
-    suspend fun categories(): List<CategoryRef> = client.get("/categories?limit=100")
+    suspend fun manageProducts(): List<ProductDto> = allPages("/products?includeInactive=true")
+    suspend fun categories(): List<CategoryRef> = allPages("/categories")
     suspend fun createCategory(body: JsonObject): CategoryRef = client.send(HttpMethod.Post, "/categories", body)
     suspend fun setProductChannels(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/products/${id.encodeURLPathPart()}/channels", body)
     suspend fun createProduct(body: JsonObject): ProductDto = client.send(HttpMethod.Post, "/products", body)
@@ -115,7 +115,7 @@ class PosApi(private val client: ApiClient) {
         val items = mutableListOf<T>()
         var page = 1
         while (true) {
-            val result = client.getResult<List<T>>("$path?page=$page&limit=100")
+            val result = client.getResult<List<T>>("$path${if ('?' in path) '&' else '?'}page=$page&limit=100")
             items += result.data
             if (result.meta == null || page >= result.meta.totalPages) return items
             page++
@@ -157,10 +157,10 @@ class PosApi(private val client: ApiClient) {
     suspend fun stockReconciliation(): List<StockReconciliationRow> = client.get("/reports/stock-reconciliation")
 
     // Kartu langkah awal (onboarding-card.tsx).
-    suspend fun onboardingProducts(): List<ProductDto> = client.get("/products?limit=100")
+    suspend fun onboardingProducts(): List<ProductDto> = allPages("/products")
     suspend fun onboardingCategories(): List<JsonElement> = client.get("/categories?limit=1")
     suspend fun onboardingExpenses(): ExpenseListResponse = client.get("/expenses?limit=1")
-    suspend fun onboardingIngredients(): List<IngredientSummary> = client.get("/ingredients?limit=100&active=true")
+    suspend fun onboardingIngredients(): List<IngredientSummary> = allPages("/ingredients?active=true")
 
     /** JPEG yang sudah dikecilkan di perangkat; mengembalikan imageUrl untuk form produk. */
     suspend fun uploadProductImage(jpeg: ByteArray): String =
@@ -182,8 +182,8 @@ class PosApi(private val client: ApiClient) {
 
     // Kasir.
     suspend fun tables(activeOnly: Boolean): List<TableDto> =
-        client.get(if (activeOnly) "/tables?limit=100&active=true" else "/tables?limit=100")
-    suspend fun products(): List<ProductDto> = client.get("/products?limit=100&includeInactive=false")
+        allPages(if (activeOnly) "/tables?active=true" else "/tables")
+    suspend fun products(): List<ProductDto> = allPages("/products?includeInactive=false")
     suspend fun createOrder(body: CreateOrderBody): CreatedOrder = client.send(HttpMethod.Post, "/orders", body)
     suspend fun addItems(orderNo: String, lines: List<OrderLineBody>): OrderDto =
         client.send(HttpMethod.Post, "${orderPath(orderNo)}/items", AddItemsBody(lines))
