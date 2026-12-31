@@ -137,6 +137,36 @@ class DataTest {
     }
 
     @Test
+    fun catalogListsReadEveryPageNotOnlyTheFirst100() = runTest {
+        session.signIn("kopisore", "jwt-1")
+        val api = PosApi(ApiClient(engine { request ->
+            val page = request.url.parameters["page"]?.toInt() ?: 1
+            val items = (if (page == 1) 1..100 else 101..130).joinToString(",") { """{"id":"c$it","name":"Kat $it"}""" }
+            json("""{"success":true,"data":[$items],"meta":{"page":$page,"limit":100,"total":130,"totalPages":2}}""")
+        }, session))
+
+        val categories = api.categories()
+
+        assertEquals(130, categories.size)
+        assertEquals("c130", categories.last().id)
+        assertEquals(listOf("/api/v1/categories?page=1&limit=100", "/api/v1/categories?page=2&limit=100"), requests.map { it.url.encodedPathAndQuery })
+    }
+
+    @Test
+    fun productListsKeepTheirFilterWhilePaging() = runTest {
+        session.signIn("kopisore", "jwt-1")
+        val api = PosApi(ApiClient(engine { json("""{"success":true,"data":[],"meta":{"page":1,"limit":100,"total":0,"totalPages":1}}""") }, session))
+
+        api.products()
+        api.manageProducts()
+
+        assertEquals(
+            listOf("/api/v1/products?includeInactive=false&page=1&limit=100", "/api/v1/products?includeInactive=true&page=1&limit=100"),
+            requests.map { it.url.encodedPathAndQuery },
+        )
+    }
+
+    @Test
     fun publicEndpointsSendNoToken() = runTest {
         session.signIn("lama", "jwt-1")
         val api = PosApi(ApiClient(engine { json("""{"success":true,"data":[{"id":"s1","name":"Rina","role":"CASHIER","roleLabel":"Kasir"}]}""") }, session))
