@@ -107,6 +107,9 @@ class PosApi(private val client: ApiClient) {
     suspend fun updateProduct(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/products/${id.encodeURLPathPart()}", body)
     suspend fun deleteProduct(id: String): ProductDto = client.request(HttpMethod.Delete, "/products/${id.encodeURLPathPart()}", serializer<ProductDto>()).data
     suspend fun purgeProduct(id: String): ProductDto = client.request(HttpMethod.Delete, "/products/${id.encodeURLPathPart()}/permanent", serializer<ProductDto>()).data
+    suspend fun qris(): QrisDto = client.get("/store/qris")
+    suspend fun saveQris(dataUrl: String): QrisDto = client.send(HttpMethod.Post, "/store/qris", QrisUploadBody(dataUrl))
+    suspend fun deleteQris(): QrisDto = client.request(HttpMethod.Delete, "/store/qris", serializer<QrisDto>()).data
     suspend fun saveRecipe(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Put, "/products/${id.encodeURLPathPart()}/recipe", body)
 
     // Detail menu P-012 (apps/web/components/staff/menu-detail.tsx).
@@ -188,8 +191,8 @@ class PosApi(private val client: ApiClient) {
     suspend fun createOrder(body: CreateOrderBody): CreatedOrder = client.send(HttpMethod.Post, "/orders", body)
     suspend fun addItems(orderNo: String, lines: List<OrderLineBody>): OrderDto =
         client.send(HttpMethod.Post, "${orderPath(orderNo)}/items", AddItemsBody(lines))
-    suspend fun tableOpenOrders(tableId: String): List<OrderSummaryDto> =
-        client.get("/orders" + buildQuery("tableId" to tableId, "paymentStatus" to "UNPAID", "limit" to 10))
+    suspend fun tableOpenOrders(tableLabel: String): List<OrderSummaryDto> =
+        client.get("/orders" + buildQuery("tableLabel" to tableLabel, "paymentStatus" to "UNPAID", "limit" to 10))
 
     // Pesanan dan Dapur.
     suspend fun orders(channel: String? = null, status: String? = null, paymentStatus: String? = null): ApiResult<List<OrderSummaryDto>> =

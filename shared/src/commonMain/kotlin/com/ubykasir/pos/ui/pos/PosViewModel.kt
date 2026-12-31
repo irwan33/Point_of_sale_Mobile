@@ -18,7 +18,6 @@ import com.ubykasir.pos.data.CreateOrderBody
 import kotlin.time.Instant
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.KSerializer
-import com.ubykasir.pos.data.TableDto
 import com.ubykasir.pos.data.ReceiptStore
 import com.ubykasir.pos.data.ReceiptResponse
 import com.ubykasir.pos.data.PendingOrder
@@ -47,6 +46,8 @@ import com.ubykasir.pos.print.receiptLines
 import com.ubykasir.pos.ui.state.Query
 import com.ubykasir.pos.ui.state.ToastTone
 import com.ubykasir.pos.ui.state.Toasts
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -159,7 +160,10 @@ data class PosState(
     val cart: List<CartLine> = emptyList(),
     val orderType: String = "DINE_IN",
     val onlinePlatform: String = "GOFOOD",
-    val tableId: String = "",
+    /** Nomor meja dine-in yang diketik kasir (teks bebas, maks 16 huruf). */
+    val tableLabel: String = "",
+    /** Isian "Layanan (%)" saat bayar; kosong = tarif toko. */
+    val serviceRateInput: String = "",
     val note: String = "",
     val discountPercent: Double = 0.0,
     val discountInput: String = "0",
@@ -193,6 +197,9 @@ sealed interface PosEvent {
     data class OpenOrder(val orderNo: String) : PosEvent
 }
 
+/** Panjang maksimal nomor meja (sama dengan API). */
+const val MAX_TABLE_LABEL = 16
+
 /** Halaman Kasir (apps/web/app/app/pos/page.tsx). `addTo` = mode tambah pesanan (?tambah=NO). */
 class PosViewModel(
     private val addTo: String?,
@@ -217,25 +224,20 @@ class PosViewModel(
     val store = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("store"), invalidations = invalidations) { cache("store", StoreDto.serializer()) { api.store() } }
     val entitlements = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("entitlements"), invalidations = invalidations) { cache("entitlements", Entitlements.serializer()) { api.entitlements() } }
     val products = Query(viewModelScope, intervalMs = 20_000, now = now::millis, keys = setOf("products"), invalidations = invalidations) { cache("products", ListSerializer(ProductDto.serializer())) { api.products() } }
-    /** Gagal memuat meja karena fitur tidak ada di paket (isFeatureNotInPlanError di web). */
-    private val _tablesNotInPlan = MutableStateFlow(false)
-    val tablesNotInPlan: StateFlow<Boolean> = _tablesNotInPlan
-
-    val tables = Query(viewModelScope, now = now::millis, keys = setOf("tables"), invalidations = invalidations) {
-        if (!qrEnabled) return@Query emptyList()
-        try {
-            cache("tables", ListSerializer(TableDto.serializer())) { api.tables(activeOnly = true) }.also { _tablesNotInPlan.value = false }
-        } catch (error: ApiException) {
-            _tablesNotInPlan.value = error.code == "fitur_tidak_tersedia"
-            throw error
-        }
+    /** Foto QRIS toko; hanya diminta saat kasir memilih QRIS di dialog pembayaran. */
+    val qris = Query<String?>(viewModelScope, now = now::millis, keys = setOf("qris"), invalidations = invalidations) {
+        if (_state.value.paymentMethod == "QRIS") api.qris().imageUrl else null
     }
 
     /** Meja yang masih punya open order: item baru masuk ke pesanan itu, bukan nomor baru. */
     val tableOpenOrders = Query(viewModelScope, now = now::millis, keys = setOf("orders"), invalidations = invalidations) {
         val s = _state.value
-        if (addTo == null && s.orderType == "DINE_IN" && s.tableId.isNotEmpty()) api.tableOpenOrders(s.tableId) else emptyList()
+        if (addTo == null && s.orderType == "DINE_IN" && queriedLabel.isNotEmpty()) api.tableOpenOrders(queriedLabel) else emptyList()
     }
+
+    /** Nomor meja yang sudah lewat jeda ketik; hasil tableOpenOrders hanya dipakai bila sama dengan isian sekarang. */
+    private var queriedLabel = ""
+    private var labelJob: Job? = null
 
     val qrEnabled: Boolean get() = entitlements.value.data?.features?.get("qr") == true
     val modifiersEnabled: Boolean get() = entitlements.value.data?.features?.get("mod") == true
@@ -244,8 +246,7 @@ class PosViewModel(
         viewModelScope.launch {
             entitlements.current.map { it.data?.features?.get("qr") }.distinctUntilChanged().collect { qr ->
                 if (qr == null) return@collect
-                tables.refresh()
-                if (!qr && _state.value.orderType == "DINE_IN") _state.update { it.copy(orderType = "TAKEAWAY", tableId = "") }
+                if (!qr && _state.value.orderType == "DINE_IN") _state.update { it.copy(orderType = "TAKEAWAY", tableLabel = "") }
             }
         }
         viewModelScope.launch {
@@ -255,7 +256,7 @@ class PosViewModel(
 
     fun tableOpenOrder(): OrderSummaryDto? {
         val s = _state.value
-        if (addTo != null || s.orderType != "DINE_IN" || s.tableId.isEmpty()) return null
+        if (addTo != null || s.orderType != "DINE_IN" || s.tableLabel.trim().isEmpty() || s.tableLabel.trim() != queriedLabel) return null
         return tableOpenOrders.value.data?.firstOrNull { it.type == "DINE_IN" && it.status != "CANCELLED" }
     }
 
@@ -295,7 +296,7 @@ class PosViewModel(
                 subtotal = cartSubtotal(s.cart.map { it.unitPrice to it.quantity }),
                 // Sama dengan server: komplimen = diskon 100%.
                 discountPercent = if (s.isCompliment) 100.0 else s.discountPercent,
-                serviceRate = settings?.serviceRate ?: 0.0,
+                serviceRate = effectiveServiceRate(s),
                 taxRate = settings?.taxRate ?: 0.0,
                 rounding = settings?.rounding ?: 0.0,
                 serviceFee = serviceFee(s),
@@ -303,6 +304,15 @@ class PosViewModel(
             ),
         )
     }
+
+    /** Persen layanan boleh diubah kasir untuk pesanan kasir baru yang bukan Online dan bukan komplimen. */
+    fun canEditServiceRate(s: PosState = _state.value): Boolean = addTo == null && s.orderType != "ONLINE" && !s.isCompliment
+
+    /** Isian kasir (dijepit 0-100, tidak sah = 0) atau null bila kosong/tidak boleh diubah; null = tarif toko. */
+    fun serviceRateOverride(s: PosState = _state.value): Double? =
+        if (canEditServiceRate(s) && s.serviceRateInput.isNotBlank()) (s.serviceRateInput.trim().toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0).coerceIn(0.0, 100.0) else null
+    fun effectiveServiceRate(s: PosState = _state.value): Double = serviceRateOverride(s) ?: (store.value.data?.settings?.serviceRate ?: 0.0)
+    fun setServiceRateInput(value: String) = _state.update { it.copy(serviceRateInput = value) }
 
     /** Ongkir hanya untuk pesanan Delivery baru (bukan tambah item); null = isian tidak sah. */
     fun shippingAmount(s: PosState = _state.value): Double? =
@@ -331,8 +341,8 @@ class PosViewModel(
             addTo != null -> "Item tambahan · ${target?.tableName ?: "#$addTo"}"
             s.orderType == "ONLINE" -> "${Domain.ORDER_TYPE_LABELS["ONLINE"]} · ${Domain.ONLINE_PLATFORM_LABELS[s.onlinePlatform]}"
             else -> {
-                val tableName = tables.value.data.orEmpty().filter { it.isActive }.firstOrNull { it.id == s.tableId }?.name
-                "${Domain.ORDER_TYPE_LABELS[s.orderType]}${if (s.orderType == "DINE_IN" && tableName != null) " · $tableName" else ""}"
+                val tableName = s.tableLabel.trim().takeIf { s.orderType == "DINE_IN" && it.isNotEmpty() }
+                "${Domain.ORDER_TYPE_LABELS[s.orderType]}${if (tableName != null) " · $tableName" else ""}"
             }
         }
     }
@@ -344,12 +354,19 @@ class PosViewModel(
 
     // Detail order
     fun setOrderType(value: String) {
-        _state.update { it.copy(orderType = value, shippingInput = "") }
+        _state.update { it.copy(orderType = value, shippingInput = "", serviceRateInput = "") }
         tableOpenOrders.reset()
     }
-    fun setTable(id: String) {
-        _state.update { it.copy(tableId = id) }
-        tableOpenOrders.reset()
+    fun setTableLabel(value: String) {
+        val label = value.take(MAX_TABLE_LABEL)
+        _state.update { it.copy(tableLabel = label) }
+        // Jeda ketik 300 ms sebelum mencari open order di meja itu (sama dengan web).
+        labelJob?.cancel()
+        labelJob = viewModelScope.launch {
+            delay(300)
+            queriedLabel = label.trim()
+            tableOpenOrders.reset()
+        }
     }
     fun setOnlinePlatform(value: String) = _state.update { it.copy(onlinePlatform = value) }
     fun setNote(value: String) = _state.update { it.copy(note = value) }
@@ -359,7 +376,10 @@ class PosViewModel(
     fun normalizeDiscountInput() = _state.update { it.copy(discountInput = discountText(it.discountPercent)) }
     fun setOrderOpen(open: Boolean) = _state.update { it.copy(orderOpen = open) }
     fun setPaymentOpen(open: Boolean) = _state.update { it.copy(paymentOpen = open) }
-    fun setPaymentMethod(value: String) = _state.update { it.copy(paymentMethod = value) }
+    fun setPaymentMethod(value: String) {
+        _state.update { it.copy(paymentMethod = value) }
+        if (value == "QRIS") qris.refresh()
+    }
     fun setComplimentReason(value: String) = _state.update { it.copy(complimentReason = value) }
     fun dismissConfirmed() = _state.update { it.copy(confirmedOrder = null) }
 
@@ -461,8 +481,8 @@ class PosViewModel(
             if (!s.adding) addItems(target)
             return
         }
-        if (s.orderType == "DINE_IN" && s.tableId.isEmpty()) {
-            toasts.show("Pilih meja untuk pesanan dine-in.", ToastTone.ERROR)
+        if (s.orderType == "DINE_IN" && s.tableLabel.trim().isEmpty()) {
+            toasts.show("Isi nomor meja untuk pesanan dine-in.", ToastTone.ERROR)
             return
         }
         // Satu dialog dalam satu waktu: lembar order ditutup, tombol Kembali membukanya lagi.
@@ -508,10 +528,11 @@ class PosViewModel(
                     CreateOrderBody(
                         idempotencyKey = s.idempotencyKey,
                         type = s.orderType,
-                        tableId = if (s.orderType == "DINE_IN") s.tableId else null,
+                        tableLabel = if (s.orderType == "DINE_IN") s.tableLabel.trim() else null,
                         onlinePlatform = if (s.orderType == "ONLINE") s.onlinePlatform else null,
                         note = s.note,
                         discountPercent = s.discountPercent,
+                        serviceRate = serviceRateOverride(s),
                         serviceFee = serviceFee(s),
                         shippingAmount = shippingAmount(s) ?: 0.0,
                         paymentMethod = s.paymentMethod,
@@ -522,7 +543,7 @@ class PosViewModel(
                 _state.update {
                     it.copy(
                         creating = false, confirmedOrder = result.order, paymentOpen = false, orderOpen = false, cart = emptyList(),
-                        discountInput = "0", discountPercent = 0.0, serviceFeeInput = "", shippingInput = "", note = "", tableId = "", orderType = "DINE_IN",
+                        discountInput = "0", discountPercent = 0.0, serviceFeeInput = "", shippingInput = "", serviceRateInput = "", note = "", tableLabel = "", orderType = "DINE_IN",
                         paymentMethod = "CASH", complimentReason = "", idempotencyKey = createPosOrderKey(),
                     )
                 }
@@ -558,9 +579,9 @@ class PosViewModel(
                 tempNo = order.orderNo, total = order.total, createdAt = order.createdAt,
                 body = CreateOrderBody(
                     idempotencyKey = s.idempotencyKey, type = s.orderType,
-                    tableId = if (s.orderType == "DINE_IN") s.tableId else null,
+                    tableLabel = if (s.orderType == "DINE_IN") s.tableLabel.trim() else null,
                     onlinePlatform = if (s.orderType == "ONLINE") s.onlinePlatform else null,
-                    note = s.note, discountPercent = s.discountPercent, serviceFee = serviceFee(s), shippingAmount = shippingAmount(s) ?: 0.0, paymentMethod = s.paymentMethod,
+                    note = s.note, discountPercent = s.discountPercent, serviceRate = serviceRateOverride(s), serviceFee = serviceFee(s), shippingAmount = shippingAmount(s) ?: 0.0, paymentMethod = s.paymentMethod,
                     complimentReason = if (s.isCompliment) s.complimentReason.trim() else null,
                     offlineAt = order.createdAt, lines = lines(),
                 ),
@@ -569,7 +590,7 @@ class PosViewModel(
         _state.update {
             it.copy(
                 creating = false, confirmedOrder = order, paymentOpen = false, orderOpen = false, cart = emptyList(),
-                discountInput = "0", discountPercent = 0.0, serviceFeeInput = "", shippingInput = "", note = "", tableId = "", orderType = "DINE_IN",
+                discountInput = "0", discountPercent = 0.0, serviceFeeInput = "", shippingInput = "", serviceRateInput = "", note = "", tableLabel = "", orderType = "DINE_IN",
                 paymentMethod = "CASH", complimentReason = "", idempotencyKey = createPosOrderKey(),
             )
         }
@@ -593,8 +614,7 @@ class PosViewModel(
         return OrderDto(
             orderNo = tempOrderNo(s.idempotencyKey), channel = "POS", type = s.orderType,
             typeLabel = Domain.ORDER_TYPE_LABELS[s.orderType] ?: s.orderType,
-            tableId = s.tableId.takeIf { s.orderType == "DINE_IN" && it.isNotEmpty() },
-            tableName = tables.value.data?.firstOrNull { it.id == s.tableId && s.orderType == "DINE_IN" }?.name,
+            tableName = s.tableLabel.trim().takeIf { s.orderType == "DINE_IN" && it.isNotEmpty() },
             note = s.note, subtotal = totals.subtotal, discountPercent = if (s.isCompliment) 100.0 else s.discountPercent,
             discountAmount = totals.discountAmount, serviceAmount = totals.serviceAmount, taxAmount = totals.taxAmount,
             shippingAmount = shippingAmount(s) ?: 0.0,

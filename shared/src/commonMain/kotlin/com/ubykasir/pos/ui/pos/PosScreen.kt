@@ -116,8 +116,8 @@ fun PosScreen(staff: StaffDto, vm: PosViewModel, nav: ShellNav, addTo: String?) 
     val entitlements by vm.entitlements.state.collectAsState()
     val addTarget by vm.addTarget.state.collectAsState()
     // Query berikut harus diamati agar dimuat; nilainya dibaca lewat vm.
-    vm.tables.state.collectAsState()
     vm.tableOpenOrders.state.collectAsState()
+    vm.qris.state.collectAsState()
     LaunchedEffect(vm) { vm.events.collect { if (it is PosEvent.OpenOrder) nav.openOrder(it.orderNo) } }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -386,10 +386,7 @@ private fun CheckoutButton(vm: PosViewModel, label: String, size: Int, padding: 
 private fun OrderTypeControls(vm: PosViewModel, staff: StaffDto, compact: Boolean) {
     val state by vm.state.collectAsState()
     val entitlements by vm.entitlements.state.collectAsState()
-    val tables by vm.tables.state.collectAsState()
-    val notInPlan by vm.tablesNotInPlan.collectAsState()
     val qrEnabled = vm.qrEnabled
-    val activeTables = tables.data.orEmpty().filter { it.isActive }
     Row(Modifier.fillMaxWidth().padding(bottom = if (compact) 8.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SelectField(
             state.orderType, vm::setOrderType,
@@ -404,7 +401,16 @@ private fun OrderTypeControls(vm: PosViewModel, staff: StaffDto, compact: Boolea
         )
         Box(Modifier.weight(1f)) {
             when (state.orderType) {
-                "DINE_IN" -> SelectField(state.tableId, vm::setTable, listOf("" to "Pilih meja") + activeTables.map { it.id to it.name }, label = "Meja")
+                "DINE_IN" -> SoftField("M3 10h18M5 10v9M19 10v9M7 10V6h10v4", Modifier.fillMaxWidth()) {
+                    Box(Modifier.fillMaxWidth()) {
+                        if (state.tableLabel.isEmpty()) T("Nomor meja", 14, Lv.muted, maxLines = 1)
+                        BasicTextField(
+                            state.tableLabel, vm::setTableLabel, singleLine = true, cursorBrush = SolidColor(Lv.action),
+                            textStyle = TextStyle(color = Lv.ink, fontSize = fs(14)),
+                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Nomor meja" },
+                        )
+                    }
+                }
                 "ONLINE" -> SelectField(state.onlinePlatform, vm::setOnlinePlatform, Domain.ONLINE_PLATFORMS.map { it to (Domain.ONLINE_PLATFORM_LABELS[it] ?: it) }, label = "Platform online")
                 else -> Box(Modifier.fillMaxWidth().padding(2.dp).height(34.dp).clip(RoundedCornerShape(8.dp)).background(Lv.soft), contentAlignment = Alignment.Center) {
                     T("Tanpa meja", if (compact) 13 else 12, Lv.muted)
@@ -425,17 +431,7 @@ private fun OrderTypeControls(vm: PosViewModel, staff: StaffDto, compact: Boolea
             Lv.ink, fontSize = fs(12),
         )
     }
-    if ((!qrEnabled && entitlements.data != null) || (qrEnabled && notInPlan)) com.ubykasir.pos.ui.components.FeatureNotice(staff, "qr", compact)
-    if (qrEnabled && tables.isError && !notInPlan) {
-        val shape = RoundedCornerShape(8.dp)
-        Row(
-            Modifier.padding(bottom = if (compact) 8.dp else 12.dp).fillMaxWidth().clip(shape).background(Color(0xFFFBF3F3)).border(1.dp, Color(0xFFF0D6D6), shape).padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
-        ) {
-            T("Gagal memuat data meja.", 12, Lv.out)
-            PosButton("Coba lagi", vm.tables::refresh, size = ButtonSize.SM, variant = ButtonVariant.GHOST)
-        }
-    }
+    if (!qrEnabled && entitlements.data != null) com.ubykasir.pos.ui.components.FeatureNotice(staff, "qr", compact)
 }
 
 @Composable
@@ -509,9 +505,8 @@ private fun Catalog(vm: PosViewModel, modifier: Modifier, small: Boolean = false
 @Composable
 private fun OrderPanel(vm: PosViewModel, staff: StaffDto, addTo: String?, addTargetTable: String?, modifier: Modifier, small: Boolean = false) {
     val state by vm.state.collectAsState()
-    val tables by vm.tables.state.collectAsState()
     val shape = RoundedCornerShape(16.dp)
-    val tableName = tables.data.orEmpty().filter { it.isActive }.firstOrNull { it.id == state.tableId }?.name
+    val tableName = state.tableLabel.trim().takeIf { it.isNotEmpty() }
     Column(modifier.softShadow(shape).clip(shape).background(Lv.surface).padding(if (small) 14.dp else 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
@@ -520,7 +515,7 @@ private fun OrderPanel(vm: PosViewModel, staff: StaffDto, addTo: String?, addTar
                     "Item tambahan · ${addTargetTable ?: "#$addTo"}"
                 } else {
                     "${Domain.ORDER_TYPE_LABELS[state.orderType]} · " + when (state.orderType) {
-                        "DINE_IN" -> tableName ?: "Pilih meja"
+                        "DINE_IN" -> tableName ?: "Isi nomor meja"
                         "ONLINE" -> Domain.ONLINE_PLATFORM_LABELS[state.onlinePlatform].orEmpty()
                         else -> "Tanpa meja"
                     }
@@ -683,7 +678,7 @@ private fun PaymentModal(vm: PosViewModel, addTo: String?) {
                 SummaryRow(if (state.isCompliment) "Komplimen (100%)" else "Diskon (${jsNumberString(state.discountPercent)}%)", "- ${formatIDR(totals.discountAmount)}")
                 val fee = vm.serviceFee(state)
                 if (fee != null) SummaryRow(if (fee.type == "PERCENT") "Service fee (${jsNumberString(fee.value)}%)" else "Service fee", formatIDR(totals.serviceAmount))
-                else if (state.orderType != "ONLINE" && (settings?.serviceRate ?: 0.0) > 0) SummaryRow("Layanan (${jsNumberString(settings!!.serviceRate)}%)", formatIDR(totals.serviceAmount))
+                else if (state.orderType != "ONLINE" && vm.effectiveServiceRate(state) > 0) SummaryRow("Layanan (${jsNumberString(vm.effectiveServiceRate(state))}%)", formatIDR(totals.serviceAmount))
                 if ((settings?.taxRate ?: 0.0) > 0) SummaryRow("${settings!!.taxName.ifEmpty { "Pajak" }} (${jsNumberString(settings.taxRate)}%)", formatIDR(totals.taxAmount))
                 val shipping = if (shippingError == null) vm.shippingAmount(state) ?: 0.0 else 0.0
                 if (shipping > 0) SummaryRow("Ongkir", formatIDR(shipping))
@@ -705,6 +700,22 @@ private fun PaymentModal(vm: PosViewModel, addTo: String?) {
                             modifier = Modifier.width(64.dp).semantics { contentDescription = "Diskon persen" }
                                 .onFocusChanged { if (!it.isFocused) vm.normalizeDiscountInput() },
                         )
+                    }
+                }
+                if (vm.canEditServiceRate(state)) {
+                    Row(Modifier.padding(top = 8.dp)) {
+                        SoftField("M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6", Modifier.weight(1f)) {
+                            T("Layanan (%)", 13, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                            Box(Modifier.width(96.dp), contentAlignment = Alignment.CenterEnd) {
+                                if (state.serviceRateInput.isEmpty()) T(jsNumberString(settings?.serviceRate ?: 0.0), 14, Lv.muted)
+                                BasicTextField(
+                                    state.serviceRateInput, vm::setServiceRateInput, singleLine = true, cursorBrush = SolidColor(Lv.action),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    textStyle = TextStyle(color = Lv.ink, fontSize = fs(14), fontFamily = FontFamily.Monospace, textAlign = TextAlign.End),
+                                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Persen layanan" },
+                                )
+                            }
+                        }
                     }
                 }
                 if (vm.serviceFee(state) != null) {
@@ -762,6 +773,12 @@ private fun PaymentModal(vm: PosViewModel, addTo: String?) {
                 }
                 if ("COMPLIMENT" in methods) MethodButton(vm, "COMPLIMENT", Modifier.fillMaxWidth())
                 if (methods.isEmpty()) T("Tidak ada metode pembayaran aktif. Aktifkan di Pengaturan.", 10, Lv.out)
+            }
+            val qrisImage = vm.qris.state.collectAsState().value.data
+            if (state.paymentMethod == "QRIS" && qrisImage != null) {
+                Box(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White).border(1.dp, Lv.line, RoundedCornerShape(12.dp)).padding(12.dp), contentAlignment = Alignment.Center) {
+                    coil3.compose.AsyncImage(qrisImage, "QRIS toko", Modifier.heightIn(max = 256.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                }
             }
             if (state.isCompliment) {
                 Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(40.dp).clip(RoundedCornerShape(8.dp)).background(Lv.soft).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {

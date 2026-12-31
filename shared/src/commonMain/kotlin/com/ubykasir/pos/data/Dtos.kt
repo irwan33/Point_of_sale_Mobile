@@ -701,9 +701,13 @@ data class CreateOrderBody(
     val channel: String = "POS",
     val type: String,
     val tableId: String? = null,
+    /** Nomor meja ketikan kasir (teks bebas, maks 16); tidak bersamaan dengan tableId. */
+    val tableLabel: String? = null,
     val onlinePlatform: String? = null,
     val note: String,
     val discountPercent: Double,
+    /** Persen layanan yang diubah kasir untuk pesanan ini; null = tarif toko. */
+    val serviceRate: Double? = null,
     val serviceFee: com.ubykasir.pos.core.money.ServiceFee? = null,
     val shippingAmount: Double = 0.0,
     val paymentMethod: String,
@@ -943,3 +947,10 @@ data class CashCountBody(val date: String, val source: String, val countedAmount
 @Serializable data class PushTokenBody(val token: String, val platform: String? = null)
 
 @Serializable data class ProductImageUpload(val imageUrl: String = "")
+
+/** Respons /store/qris: data URL foto QRIS toko, atau null bila belum diunggah. */
+@Serializable
+data class QrisDto(val imageUrl: String? = null)
+
+@Serializable
+data class QrisUploadBody(val dataUrl: String)
