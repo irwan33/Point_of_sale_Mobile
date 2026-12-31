@@ -39,6 +39,9 @@ data class ProductForm(
     val stockQty: String = "",
 )
 
+/** Filter daftar Produk: aktif (bawaan) atau nonaktif (dihapus/dinonaktifkan). */
+enum class ProductView { ACTIVE, INACTIVE }
+
 data class RecipeRow(val ingredientId: String, val quantity: String)
 
 data class ProductsState(
@@ -51,6 +54,8 @@ data class ProductsState(
     val editProduct: ProductDto? = null,
     val editForm: ProductForm = ProductForm(),
     val deleteProduct: ProductDto? = null,
+    val purgeProduct: ProductDto? = null,
+    val view: ProductView = ProductView.ACTIVE,
     val recipeProduct: ProductDto? = null,
     val recipeTracked: Boolean = true,
     val recipeRows: List<RecipeRow> = emptyList(),
@@ -83,7 +88,10 @@ class ProductsViewModel(
     /** Paket tanpa Inventori (BASIC): HPP manual per produk, tanpa resep. */
     fun manualHpp() = entitlements.value.data != null && !hasFeature("inv")
     fun channels() = PRODUCT_CHANNELS.filter { channel -> CHANNEL_FEATURES[channel]?.let(::hasFeature) ?: true }
-    fun visibleProducts() = products.value.data.orEmpty().filter { it.isActive }
+    fun visibleProducts() = products.value.data.orEmpty().filter { it.isActive == (_state.value.view == ProductView.ACTIVE) }
+    fun activeCount() = products.value.data.orEmpty().count { it.isActive }
+    fun inactiveCount() = products.value.data.orEmpty().count { !it.isActive }
+    fun setView(view: ProductView) = _state.update { it.copy(view = view) }
 
     /** canManageModifiers web: Expert (fitur mod) + izin manage_products; selain itu sel Produk tidak bisa diketuk. */
     fun canOpenDetail(staff: com.ubykasir.pos.data.StaffDto) = hasFeature("mod") && "manage_products" in staff.permissions
@@ -227,14 +235,32 @@ class ProductsViewModel(
         }
     }
 
-    // Hapus (nonaktif).
+    // Nonaktifkan (tombol "Hapus" lama di web dan APK hanya menonaktifkan).
     fun askDelete(product: ProductDto?) = _state.update { it.copy(deleteProduct = product) }
     fun deleteProduct() {
         val product = _state.value.deleteProduct ?: return
         mutate {
             val deleted = api.deleteProduct(product.id)
-            toasts.show("Produk ${deleted.name} dihapus.", ToastTone.SUCCESS)
+            toasts.show("Produk ${deleted.name} dinonaktifkan.", ToastTone.SUCCESS)
             _state.update { it.copy(deleteProduct = null) }
+            invalidateProducts()
+        }
+    }
+
+    fun activate(product: ProductDto) = mutate {
+        api.updateProduct(product.id, buildJsonObject { put("isActive", true) })
+        toasts.show("Produk ${product.name} diaktifkan.", ToastTone.SUCCESS)
+        invalidateProducts()
+    }
+
+    // Hapus permanen (menu, resep, kanal, dan pilihan hilang; riwayat pesanan tetap).
+    fun askPurge(product: ProductDto?) = _state.update { it.copy(purgeProduct = product) }
+    fun purgeProduct() {
+        val product = _state.value.purgeProduct ?: return
+        mutate {
+            val gone = api.purgeProduct(product.id)
+            toasts.show("Produk ${gone.name} dihapus permanen.", ToastTone.SUCCESS)
+            _state.update { it.copy(purgeProduct = null) }
             invalidateProducts()
         }
     }

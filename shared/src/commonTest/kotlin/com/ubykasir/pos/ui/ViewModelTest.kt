@@ -21,6 +21,7 @@ import com.ubykasir.pos.ui.login.AccountStep
 import com.ubykasir.pos.ui.inventory.InventoryKpis
 import com.ubykasir.pos.ui.inventory.InventoryViewModel
 import com.ubykasir.pos.ui.inventory.inventoryKpis
+import com.ubykasir.pos.ui.products.ProductView
 import com.ubykasir.pos.ui.products.ProductsViewModel
 import com.ubykasir.pos.ui.products.RecipeRow
 import com.ubykasir.pos.ui.tables.TableCounts
@@ -341,6 +342,60 @@ class ViewModelTest {
     }
 
     @Test
+    fun productStatusFilterActivateAndPermanentDelete() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /entitlements") { """{"status":"ACTIVE","features":{"hpp":true,"inv":true}}""" }
+        route("GET /products") {
+            """[{"id":"p1","name":"Kopi","category":{"id":"c1","name":"Coffee"},"price":18000,"isActive":true},
+               {"id":"p0","name":"Lama","category":{"id":"c1","name":"Coffee"},"price":9000,"isActive":false}]"""
+        }
+        route("GET /categories") { """[{"id":"c1","name":"Coffee"}]""" }
+        route("GET /ingredients") { "[]" }
+        route("PATCH /products/p0") { """{"id":"p0","name":"Lama"}""" }
+        route("DELETE /products/p0/permanent") { """{"id":"p0","name":"Lama"}""" }
+        route("DELETE /products/p1/permanent") { """{"id":"p1","name":"Kopi"}""" }
+        val vm = ProductsViewModel(api, toasts, invalidations, now)
+        backgroundScope.launch { vm.products.state.collect {} }
+        backgroundScope.launch { vm.categories.state.collect {} }
+        backgroundScope.launch { vm.entitlements.state.collect {} }
+        runCurrent()
+        fun sent() = requests.last { it.method != HttpMethod.Get }
+
+        // Bawaan: hanya aktif; hitungan kedua filter tersedia.
+        assertEquals(listOf("p1"), vm.visibleProducts().map { it.id })
+        assertEquals(1, vm.activeCount())
+        assertEquals(1, vm.inactiveCount())
+        vm.setView(ProductView.INACTIVE)
+        assertEquals(listOf("p0"), vm.visibleProducts().map { it.id })
+
+        // Aktifkan: PATCH isActive true.
+        vm.activate(vm.visibleProducts()[0])
+        runCurrent()
+        assertEquals("""{"isActive":true}""", (sent().body as TextContent).text)
+        assertEquals(Toast("Produk Lama diaktifkan.", ToastTone.SUCCESS), shown.last())
+
+        // Hapus permanen: batal tidak memanggil API; konfirmasi memanggil DELETE /permanent (juga untuk menu aktif).
+        val before = requests.size
+        vm.askPurge(vm.visibleProducts()[0])
+        vm.askPurge(null)
+        assertEquals(before, requests.size)
+        vm.askPurge(vm.visibleProducts()[0])
+        vm.purgeProduct()
+        runCurrent()
+        assertEquals("/api/v1/products/p0/permanent", sent().url.encodedPath)
+        assertEquals(HttpMethod.Delete, sent().method)
+        assertEquals(Toast("Produk Lama dihapus permanen.", ToastTone.SUCCESS), shown.last())
+        assertNull(vm.state.value.purgeProduct)
+
+        vm.setView(ProductView.ACTIVE)
+        vm.askPurge(vm.visibleProducts()[0])
+        vm.purgeProduct()
+        runCurrent()
+        assertEquals("/api/v1/products/p1/permanent", sent().url.encodedPath)
+    }
+
+    @Test
     fun productFormsSendWebBodies() = runTest {
         val now = setup()
         session.signIn("kopisore", "jwt-1")
@@ -408,7 +463,7 @@ class ViewModelTest {
         vm.askDelete(vm.visibleProducts()[0])
         vm.deleteProduct()
         runCurrent()
-        assertEquals(Toast("Produk Kopi dihapus.", ToastTone.SUCCESS), shown.last())
+        assertEquals(Toast("Produk Kopi dinonaktifkan.", ToastTone.SUCCESS), shown.last())
 
         // Paket tanpa Inventori: HPP manual dan QTY bilangan bulat wajib.
         inventory = false
