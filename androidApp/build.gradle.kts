@@ -17,8 +17,8 @@ android {
         applicationId = "com.ubykasir.pos"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 5
-        versionName = "0.1.4"
+        versionCode = 6
+        versionName = "0.1.5"
     }
 
     // Keystore rilis di luar repo: ~/.ubykasir/keystore.properties (atau -Pubykasir.signing=<berkas>) berisi

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -322,7 +323,25 @@ private fun PaymentTab(vm: SettingsViewModel, state: SettingsState, lg: Boolean)
             }
             T("Tunai selalu aktif. Metode lain dapat dinonaktifkan.", 10, Lv.muted, modifier = Modifier.padding(top = 8.dp))
         }
+        QrisPanel(vm, state)
     })
+}
+
+@Composable
+private fun QrisPanel(vm: SettingsViewModel, state: SettingsState) {
+    val image = vm.qris.state.collectAsState().value.data
+    val pick = com.ubykasir.pos.ui.components.rememberImagePicker(vm::uploadQris)
+    Panel("Foto QRIS") {
+        T("Tampil di layar pembayaran saat kasir memilih QRIS. Kasir tetap memastikan uang masuk sebelum konfirmasi.", 10, Lv.muted, modifier = Modifier.padding(bottom = 8.dp))
+        if (image != null) coil3.compose.AsyncImage(
+            image, "Foto QRIS toko", Modifier.fillMaxWidth().heightIn(max = 220.dp).padding(bottom = 8.dp),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PosButton(if (image == null) "Pilih foto" else "Ganti foto", pick, size = ButtonSize.SM, variant = ButtonVariant.SOFT, enabled = !state.pending)
+            if (image != null) PosButton("Hapus", vm::deleteQris, variant = ButtonVariant.DANGER, size = ButtonSize.SM, enabled = !state.pending)
+        }
+    }
 }
 
 @Composable

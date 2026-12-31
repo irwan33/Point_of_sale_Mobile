@@ -82,6 +82,9 @@ private fun defaultHours() = DAY_LABELS.indices.map { StoreHour(it, true, "08:00
 private val PIN = Regex("^\\d{4}$")
 
 /** Halaman Pengaturan web (apps/web/app/app/settings/page.tsx). Draf diisi sekali dari /store per toko. */
+/** Panjang data URL foto QRIS maksimal di server (packages/shared limits.ts). */
+const val MAX_QRIS_DATA_URL_LENGTH = 700_000
+
 class SettingsViewModel(
     val staff: StaffDto,
     private val api: PosApi,
@@ -96,6 +99,7 @@ class SettingsViewModel(
     val store = Query(viewModelScope, now = now::millis, keys = setOf("store"), invalidations = invalidations) { api.store().also(::initialize) }
     val staffList = Query(viewModelScope, now = now::millis, keys = setOf("staff"), invalidations = invalidations) { api.staffList() }
     val entitlements = Query(viewModelScope, staleMs = 30_000, now = now::millis, keys = setOf("entitlements"), invalidations = invalidations) { api.entitlements() }
+    val qris = Query(viewModelScope, now = now::millis, keys = setOf("qris"), invalidations = invalidations) { api.qris().imageUrl }
     val audit = Query(viewModelScope, now = now::millis, keys = setOf("audit"), invalidations = invalidations) { api.auditLogs() }
     /** Untuk printer dapur: kategori yang dicetak tiap printer. */
     val categories = Query(viewModelScope, now = now::millis, keys = setOf("categories"), invalidations = invalidations) { api.categories() }
@@ -160,6 +164,18 @@ class SettingsViewModel(
             }
         }
     }
+
+    /** Foto QRIS dikirim sebagai data URL; batas panjang sama dengan server (MAX_QRIS_DATA_URL_LENGTH). */
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    fun uploadQris(jpeg: ByteArray) {
+        val dataUrl = "data:image/jpeg;base64," + kotlin.io.encoding.Base64.encode(jpeg)
+        if (dataUrl.length > MAX_QRIS_DATA_URL_LENGTH) {
+            toasts.show("Ukuran foto QRIS terlalu besar.", ToastTone.ERROR)
+            return
+        }
+        mutate("Foto QRIS disimpan.", onDone = { invalidations.invalidate("qris") }) { api.saveQris(dataUrl) }
+    }
+    fun deleteQris() = mutate("Foto QRIS dihapus.", onDone = { invalidations.invalidate("qris") }) { api.deleteQris() }
 
     fun saveProfile() {
         val p = _state.value.profile

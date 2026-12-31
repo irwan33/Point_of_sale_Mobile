@@ -1406,10 +1406,12 @@ class ViewModelTest {
         vm.addLine(latte, emptyList(), 1, "")
         vm.openPayment()
         runCurrent()
-        assertEquals("Pilih meja untuk pesanan dine-in.", shown.last().message)
+        assertEquals("Isi nomor meja untuk pesanan dine-in.", shown.last().message)
 
-        vm.setTable("t1")
+        vm.setTableLabel("A12")
+        advanceTimeBy(400)
         runCurrent()
+        assertEquals("tableLabel=A12", requests.last { it.url.encodedPath.endsWith("/orders") }.url.encodedQuery.split("&").first { it.startsWith("tableLabel") })
         assertEquals("POS-7", vm.mergeTarget())
         val event = backgroundScope.launch { assertEquals(PosEvent.OpenOrder("POS-7"), vm.events.first()) }
         vm.openPayment()
@@ -1418,6 +1420,158 @@ class ViewModelTest {
         assertEquals("Item ditambahkan ke pesanan POS-7.", shown.last().message)
         assertTrue(vm.state.value.cart.isEmpty())
         assertTrue(event.isCompleted)
+    }
+
+    @Test
+    fun posDineInSendsTypedTableLabelAndRejectsBlank() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /entitlements") { """{"features":{"qr":true}}""" }
+        route("GET /orders") { "[]" }
+        route("POST /orders") { """{"order":{"orderNo":"POS-9"},"duplicate":false}""" }
+        val vm = PosViewModel(null, api, toasts, invalidations, now)
+        backgroundScope.launch { vm.entitlements.state.collect {} }
+        runCurrent()
+        assertEquals("DINE_IN", vm.state.value.orderType)
+
+        vm.addLine(latte, emptyList(), 1, "")
+        vm.setTableLabel("   ")
+        vm.openPayment()
+        runCurrent()
+        assertEquals("Isi nomor meja untuk pesanan dine-in.", shown.last().message)
+        assertFalse(vm.state.value.paymentOpen)
+
+        vm.setTableLabel("  A12  ")
+        assertEquals("  A12  ".take(16), vm.state.value.tableLabel)
+        vm.setTableLabel("12345678901234567890")
+        assertEquals(16, vm.state.value.tableLabel.length)
+        vm.setTableLabel("  A12  ")
+        vm.openPayment()
+        assertTrue(vm.state.value.paymentOpen)
+        vm.createOrder(isPhone = false)
+        advanceUntilIdle()
+        val body = requests.last { it.method.value == "POST" }.json()
+        assertEquals("A12", body["tableLabel"]!!.jsonPrimitive.content)
+        assertFalse("tableId" in body)
+        assertEquals("", vm.state.value.tableLabel)
+
+        // Bukan dine-in: nomor meja tidak dikirim.
+        vm.addLine(latte, emptyList(), 1, "")
+        vm.setOrderType("TAKEAWAY")
+        vm.setTableLabel("B3")
+        vm.openPayment()
+        vm.createOrder(isPhone = false)
+        advanceUntilIdle()
+        assertFalse("tableLabel" in requests.last { it.method.value == "POST" }.json())
+    }
+
+    @Test
+    fun posServiceRateCanBeOverriddenPerOrder() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /entitlements") { """{"features":{"qr":false}}""" }
+        route("GET /store") { """{"name":"Kopi Sore","settings":{"serviceRate":5,"taxRate":10,"rounding":0,"paymentMethods":{"CASH":true,"COMPLIMENT":true}}}""" }
+        route("POST /orders") { """{"order":{"orderNo":"POS-9"},"duplicate":false}""" }
+        val vm = PosViewModel(null, api, toasts, invalidations, now)
+        backgroundScope.launch { vm.entitlements.state.collect {} }
+        backgroundScope.launch { vm.store.state.collect {} }
+        runCurrent()
+        vm.addLine(latte, emptyList(), 2, "")
+        val subtotal = vm.totals().subtotal
+
+        // Kosong = tarif toko (5%).
+        assertEquals(subtotal * 0.05, vm.totals().serviceAmount, 0.001)
+        vm.setServiceRateInput("10")
+        assertEquals(subtotal * 0.10, vm.totals().serviceAmount, 0.001)
+        vm.setServiceRateInput("0")
+        assertEquals(0.0, vm.totals().serviceAmount, 0.001)
+        vm.setServiceRateInput("150")
+        assertEquals(subtotal * 1.0, vm.totals().serviceAmount, 0.001)
+        vm.setServiceRateInput("abc")
+        assertEquals(0.0, vm.totals().serviceAmount, 0.001)
+
+        // Komplimen dan Online tidak memakai isian ini.
+        vm.setServiceRateInput("10")
+        assertTrue(vm.canEditServiceRate())
+        vm.setOrderType("ONLINE")
+        assertFalse(vm.canEditServiceRate())
+        vm.setOrderType("TAKEAWAY")
+        assertTrue(vm.canEditServiceRate())
+        assertEquals("", vm.state.value.serviceRateInput) // ganti tipe pesanan mengosongkan isian
+        vm.setServiceRateInput("10")
+
+        vm.openPayment()
+        vm.createOrder(isPhone = false)
+        advanceUntilIdle()
+        assertEquals(10.0, requests.last { it.method.value == "POST" }.json()["serviceRate"]!!.jsonPrimitive.double)
+        assertEquals("", vm.state.value.serviceRateInput)
+
+        // Tanpa isian, serviceRate tidak dikirim (server memakai tarif toko).
+        vm.addLine(latte, emptyList(), 1, "")
+        vm.openPayment()
+        vm.createOrder(isPhone = false)
+        advanceUntilIdle()
+        assertFalse("serviceRate" in requests.last { it.method.value == "POST" }.json())
+    }
+
+    @Test
+    fun posLoadsQrisPhotoOnlyWhenQrisIsChosen() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /entitlements") { """{"features":{"qr":false}}""" }
+        route("GET /store/qris") { """{"imageUrl":"data:image/png;base64,AAAA"}""" }
+        val vm = PosViewModel(null, api, toasts, invalidations, now)
+        backgroundScope.launch { vm.entitlements.state.collect {} }
+        backgroundScope.launch { vm.qris.state.collect {} }
+        runCurrent()
+        assertTrue(requests.none { it.url.encodedPath.endsWith("/store/qris") })
+        assertNull(vm.qris.value.data)
+
+        vm.setPaymentMethod("QRIS")
+        runCurrent()
+        assertEquals("data:image/png;base64,AAAA", vm.qris.value.data)
+        assertEquals(1, requests.count { it.url.encodedPath.endsWith("/store/qris") })
+
+        // Ganti ke tunai: foto tidak ditampilkan dan tidak diminta lagi.
+        vm.setPaymentMethod("CASH")
+        runCurrent()
+        assertEquals(1, requests.count { it.url.encodedPath.endsWith("/store/qris") })
+    }
+
+    @Test
+    fun settingsQrisPhotoUploadDeleteAndSizeLimit() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        fun sent() = requests.last { it.method != HttpMethod.Get }
+        var image: String? = null
+        route("GET /store/qris") { """{"imageUrl":${image?.let { "\"$it\"" } ?: "null"}}""" }
+        route("POST /store/qris") { image = "data:image/jpeg;base64,AQID"; """{"imageUrl":"$image"}""" }
+        route("DELETE /store/qris") { image = null; """{"imageUrl":null}""" }
+        val owner = StaffDto(id = "o1", name = "Bohomet", role = "OWNER")
+        val vm = SettingsViewModel(owner, api, toasts, invalidations, now)
+        backgroundScope.launch { vm.qris.state.collect {} }
+        runCurrent()
+        assertNull(vm.qris.value.data)
+
+        vm.uploadQris(byteArrayOf(1, 2, 3))
+        runCurrent()
+        assertEquals("/api/v1/store/qris", sent().url.encodedPath)
+        assertEquals("""{"dataUrl":"data:image/jpeg;base64,AQID"}""", (sent().body as TextContent).text)
+        assertEquals(Toast("Foto QRIS disimpan.", ToastTone.SUCCESS), shown.last())
+        assertEquals("data:image/jpeg;base64,AQID", vm.qris.value.data)
+
+        // Terlalu besar: batas server 700.000 karakter data URL; tidak dikirim.
+        val before = requests.size
+        vm.uploadQris(ByteArray(600_000))
+        runCurrent()
+        assertEquals(before, requests.size)
+        assertEquals("Ukuran foto QRIS terlalu besar.", shown.last().message)
+
+        vm.deleteQris()
+        runCurrent()
+        assertEquals(HttpMethod.Delete, sent().method)
+        assertEquals(Toast("Foto QRIS dihapus.", ToastTone.SUCCESS), shown.last())
+        assertNull(vm.qris.value.data)
     }
 
     @Test
