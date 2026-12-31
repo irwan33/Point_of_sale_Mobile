@@ -82,6 +82,7 @@ fun ProductsScreen(staff: StaffDto, vm: ProductsViewModel) {
     productsState.data
     val hpp = vm.hppEnabled()
     val manual = vm.manualHpp()
+    val view = vm.state.collectAsState().value.view
     val products = vm.visibleProducts()
     val detailId = vm.state.collectAsState().value.detailId
     if (detailId != null) {
@@ -100,10 +101,16 @@ fun ProductsScreen(staff: StaffDto, vm: ProductsViewModel) {
                 PosButton("Muat ulang", vm.products::refresh, size = ButtonSize.SM)
             }
             if (!hpp && !manual && entitlementsState.data != null) FeatureNotice(staff, "hpp")
+            if (!productsState.isLoading && !productsState.isError) {
+                Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PosButton("Aktif (${vm.activeCount()})", { vm.setView(ProductView.ACTIVE) }, variant = if (view == ProductView.ACTIVE) ButtonVariant.DARK else ButtonVariant.DEFAULT, size = ButtonSize.SM)
+                    PosButton("Nonaktif (${vm.inactiveCount()})", { vm.setView(ProductView.INACTIVE) }, variant = if (view == ProductView.INACTIVE) ButtonVariant.DARK else ButtonVariant.DEFAULT, size = ButtonSize.SM)
+                }
+            }
             when {
                 productsState.isLoading -> LoadingState("Memuat produk...")
                 productsState.isError -> ErrorState(description = productsState.error.orEmpty(), onRetry = vm.products::refresh)
-                products.isEmpty() -> EmptyState("Belum ada produk", "Tambahkan produk pertama.")
+                products.isEmpty() -> if (view == ProductView.ACTIVE) EmptyState("Belum ada produk", "Tambahkan produk pertama.") else EmptyState("Tidak ada produk nonaktif", "Produk yang dihapus atau dinonaktifkan muncul di sini.")
                 sm -> ProductTable(vm, products, hpp, manual, open)
                 else -> products.forEach { ProductCard(vm, it, hpp, manual, open) }
             }
@@ -126,13 +133,22 @@ private fun Actions(vm: ProductsViewModel, product: ProductDto, hpp: Boolean, ma
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (hpp) PosButton("Resep", { vm.openRecipe(product) }, size = ButtonSize.SM)
         PosButton("Edit", { vm.openEdit(product) }, size = ButtonSize.SM)
-        PosButton("Hapus", { vm.askDelete(product) }, size = ButtonSize.SM, textColor = Lv.out)
+        PosButton("Nonaktifkan", { vm.askDelete(product) }, size = ButtonSize.SM)
+        PosButton("Hapus", { vm.askPurge(product) }, size = ButtonSize.SM, textColor = Lv.out)
+    }
+}
+
+@Composable
+private fun InactiveActions(vm: ProductsViewModel, product: ProductDto) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        PosButton("Aktifkan", { vm.activate(product) }, size = ButtonSize.SM)
+        PosButton("Hapus", { vm.askPurge(product) }, size = ButtonSize.SM, textColor = Lv.out)
     }
 }
 
 @Composable
 private fun ChannelSwitch(vm: ProductsViewModel, product: ProductDto, channel: String) =
-    PosSwitch(product.publishedChannels[channel] == true, { vm.toggleChannel(product, channel, it) }, ariaLabel = "Publikasi ${product.name} di $channel")
+    PosSwitch(product.publishedChannels[channel] == true, { vm.toggleChannel(product, channel, it) }, enabled = product.isActive, ariaLabel = "Publikasi ${product.name} di $channel")
 
 @Composable
 private fun ProductTable(vm: ProductsViewModel, products: List<ProductDto>, hpp: Boolean, manual: Boolean, open: ((ProductDto) -> Unit)?) {
@@ -151,8 +167,8 @@ private fun ProductTable(vm: ProductsViewModel, products: List<ProductDto>, hpp:
         add("aksi" to ("" to true))
     }
     val weights = columns.map { (key) -> when { key == "produk" -> 1.8f; key.startsWith("ch:") -> 0.7f; key == "status" -> 1.5f; key == "hpp" -> 1.3f; else -> 1f } }
-    // Kolom aksi selebar tombolnya (Resep, Edit, Hapus) agar tidak terpotong di tablet 7 inci (1024dp).
-    val widths = columns.map { (key) -> if (key == "aksi") (if (hpp) 232.dp else 156.dp) else null }
+    // Kolom aksi selebar tombolnya (Resep, Edit, Nonaktifkan, Hapus) agar tidak terpotong di tablet 7 inci (1024dp).
+    val widths = columns.map { (key) -> if (key == "aksi") (if (hpp) 330.dp else 250.dp) else null }
     DataTable(columns.map { it.second }, weights, products.size, widths) { row, column ->
         val p = products[row]
         when (val key = columns[column].first) {
@@ -166,8 +182,8 @@ private fun ProductTable(vm: ProductsViewModel, products: List<ProductDto>, hpp:
             "margin" -> T(marginText(p), 11)
             "kapasitas" -> T(capacityText(p), 11)
             "pembatas" -> T(p.limitingIngredient?.ingredientName ?: "-", 11)
-            "status" -> Badge(statusLabel(p.stockStatus), statusTone(p.stockStatus), maxLines = 2) // "Setup belum lengkap" tidak muat 1 baris di 1024dp
-            "aksi" -> Actions(vm, p, hpp, manual)
+            "status" -> if (p.isActive) Badge(statusLabel(p.stockStatus), statusTone(p.stockStatus), maxLines = 2) else Badge("Nonaktif", BadgeTone.OUT) // "Setup belum lengkap" tidak muat 1 baris di 1024dp
+            "aksi" -> if (p.isActive) Actions(vm, p, hpp, manual) else InactiveActions(vm, p)
             else -> ChannelSwitch(vm, p, key.removePrefix("ch:"))
         }
     }
@@ -183,7 +199,7 @@ private fun ProductCard(vm: ProductsViewModel, p: ProductDto, hpp: Boolean, manu
                     T(p.name, 13, weight = FontWeight.Bold)
                     T(p.category.name + if (!p.isTracked && !manual) " · tidak dilacak stok" else "", 10, Lv.muted)
                 }
-                Badge(statusLabel(p.stockStatus), statusTone(p.stockStatus))
+                if (p.isActive) Badge(statusLabel(p.stockStatus), statusTone(p.stockStatus)) else Badge("Nonaktif", BadgeTone.OUT)
             }
             val facts = buildList {
                 add(formatIDR(p.price))
@@ -202,7 +218,7 @@ private fun ProductCard(vm: ProductsViewModel, p: ProductDto, hpp: Boolean, manu
                     }
                 }
             }
-            Actions(vm, p, hpp, manual)
+            if (p.isActive) Actions(vm, p, hpp, manual) else InactiveActions(vm, p)
         }
     }
 }
@@ -263,9 +279,20 @@ private fun ProductModals(vm: ProductsViewModel) {
     }
     state.deleteProduct?.let { product ->
         PosModal(
-            { vm.askDelete(null) }, "Hapus ${product.name}?", "Produk hilang dari daftar, kasir, QR, dan website. Riwayat pesanan dan laporan tetap menyimpannya.", maxWidth = 384.dp,
-            footer = { ModalActions({ vm.askDelete(null) }, vm::deleteProduct, if (state.saving) "Menghapus..." else "Hapus produk", !state.saving) },
+            { vm.askDelete(null) }, "Nonaktifkan ${product.name}?", "Produk hilang dari daftar, kasir, QR, dan website. Riwayat pesanan dan laporan tetap menyimpannya. Bisa diaktifkan lagi dari filter Nonaktif.", maxWidth = 384.dp,
+            footer = { ModalActions({ vm.askDelete(null) }, vm::deleteProduct, if (state.saving) "Menonaktifkan..." else "Nonaktifkan produk", !state.saving) },
         ) { T("Tindakan ini tercatat di audit log.", 13, Lv.muted) }
+    }
+    state.purgeProduct?.let { product ->
+        PosModal(
+            { vm.askPurge(null) }, "Hapus menu permanen?", maxWidth = 384.dp,
+            footer = { ModalActions({ vm.askPurge(null) }, vm::purgeProduct, if (state.saving) "Menghapus..." else "Ya, hapus permanen", !state.saving) },
+        ) {
+            T(
+                "Apakah Anda yakin akan menghapus menu ${product.name} secara permanen? Menu beserta resep dan pengaturan kanalnya hilang dan tidak dapat dibatalkan. Riwayat pesanan dan laporan tetap menyimpan nama dan harganya. Kalau hanya ingin menyembunyikan, pakai Nonaktifkan.",
+                13, Lv.muted,
+            )
+        }
     }
     state.recipeProduct?.let { product ->
         val description = "Harga ${formatIDR(product.price)}" + (product.hpp?.let { " · HPP ${formatIDR(it)} · margin ${jsNumberString(product.marginPercent ?: 0.0)}%" } ?: "")

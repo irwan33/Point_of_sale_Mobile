@@ -372,3 +372,7 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Isi sejak 0.1.2: buka ulang aplikasi selalu ke pilih peran saat online (offline tetap seperti dulu); daftar produk, kategori, bahan, meja, staf membaca semua halaman (lebih dari 100 data).
 - Belum ada di APK (ada di web): nomor meja manual, layanan yang bisa diubah saat bayar, foto QRIS, impor CSV ganti seluruh menu, login email untuk kasir dan dapur.
 - `assembleRelease` 14563464 byte, sertifikat SHA-256 fc998235…096210eea (sama dengan 0.1.2, memperbarui tanpa uninstall), package com.ubykasir.pos, tidak debuggable. Tes 120/0. Berkas: ~/Downloads/ubykasir-0.1.3.apk.
+
+## Produk: filter Aktif/Nonaktif dan hapus permanen (2026-12-31, belum dirilis)
+- Mengikuti web: filter Aktif/Nonaktif, tombol Aktifkan, Nonaktifkan (dulu "Hapus"), dan Hapus permanen (popup konfirmasi) lewat `DELETE /products/:id/permanent` (butuh web/API terbaru di production).
+- Tes 121/0; dicoba di emulator tablet. Masuk rilis 0.1.4 bersama perubahan lain (belum ada versi baru).

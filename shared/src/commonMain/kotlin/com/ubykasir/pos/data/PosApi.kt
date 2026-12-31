@@ -106,6 +106,7 @@ class PosApi(private val client: ApiClient) {
     suspend fun createProduct(body: JsonObject): ProductDto = client.send(HttpMethod.Post, "/products", body)
     suspend fun updateProduct(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/products/${id.encodeURLPathPart()}", body)
     suspend fun deleteProduct(id: String): ProductDto = client.request(HttpMethod.Delete, "/products/${id.encodeURLPathPart()}", serializer<ProductDto>()).data
+    suspend fun purgeProduct(id: String): ProductDto = client.request(HttpMethod.Delete, "/products/${id.encodeURLPathPart()}/permanent", serializer<ProductDto>()).data
     suspend fun saveRecipe(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Put, "/products/${id.encodeURLPathPart()}/recipe", body)
 
     // Detail menu P-012 (apps/web/components/staff/menu-detail.tsx).
