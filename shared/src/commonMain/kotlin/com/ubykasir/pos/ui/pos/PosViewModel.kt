@@ -278,11 +278,15 @@ class PosViewModel(
 
     fun categories(): List<String> = listOf("All") + posProducts().map { it.category.name }.distinct()
 
+    /** Chip terpilih yang hilang (kategori diganti nama atau dihapus) kembali ke All, bukan daftar kosong. */
+    fun activeCategory(): String = _state.value.category.takeIf { it in categories() } ?: "All"
+
     fun visibleProducts(): List<ProductDto> {
         val s = _state.value
         val query = s.search.trim().lowercase()
+        val active = activeCategory()
         return posProducts().filter { product ->
-            (s.category == "All" || product.category.name == s.category) &&
+            (active == "All" || product.category.name == active) &&
                 (query.isEmpty() || "${product.name} ${product.description}".lowercase().contains(query)) &&
                 !(s.availableOnly && product.stockStatus == "OUT")
         }

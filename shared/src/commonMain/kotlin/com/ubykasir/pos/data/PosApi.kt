@@ -5,6 +5,10 @@ import io.ktor.http.encodeURLPathPart
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.serializer
 
@@ -102,6 +106,9 @@ class PosApi(private val client: ApiClient) {
     suspend fun manageProducts(): List<ProductDto> = allPages("/products?includeInactive=true")
     suspend fun categories(): List<CategoryRef> = allPages("/categories")
     suspend fun createCategory(body: JsonObject): CategoryRef = client.send(HttpMethod.Post, "/categories", body)
+    suspend fun reorderCategories(ids: List<String>): JsonElement = client.send(HttpMethod.Put, "/categories/order", buildJsonObject { putJsonArray("ids") { ids.forEach { add(it) } } })
+    suspend fun renameCategory(id: String, name: String): CategoryRef = client.send(HttpMethod.Patch, "/categories/${id.encodeURLPathPart()}", buildJsonObject { put("name", name) })
+    suspend fun deleteCategory(id: String): JsonElement = client.request(HttpMethod.Delete, "/categories/${id.encodeURLPathPart()}", serializer<JsonElement>()).data
     suspend fun setProductChannels(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/products/${id.encodeURLPathPart()}/channels", body)
     suspend fun createProduct(body: JsonObject): ProductDto = client.send(HttpMethod.Post, "/products", body)
     suspend fun updateProduct(id: String, body: JsonObject): JsonElement = client.send(HttpMethod.Patch, "/products/${id.encodeURLPathPart()}", body)

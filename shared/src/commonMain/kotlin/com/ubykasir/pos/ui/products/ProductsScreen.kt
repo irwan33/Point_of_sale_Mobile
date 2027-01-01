@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
@@ -26,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.ubykasir.pos.core.money.formatIDR
 import com.ubykasir.pos.core.money.jsNumberString
 import com.ubykasir.pos.data.CategoryRef
@@ -96,6 +100,7 @@ fun ProductsScreen(staff: StaffDto, vm: ProductsViewModel) {
         val sm = maxWidth >= 640.dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(mainPadding(maxWidth))) {
             PageHeader("Produk & HPP", "Harga, HPP, margin, kapasitas, resep, dan publikasi kanal.") {
+                if (vm.canManageCategories(staff)) PosButton("Kelola kategori", { vm.openManage(true) }, size = ButtonSize.SM)
                 PosButton("+ Kategori", { vm.openCategory(true) }, size = ButtonSize.SM)
                 PosButton("+ Produk", vm::openNew, variant = ButtonVariant.DARK, size = ButtonSize.SM)
                 PosButton("Muat ulang", vm.products::refresh, size = ButtonSize.SM)
@@ -107,9 +112,16 @@ fun ProductsScreen(staff: StaffDto, vm: ProductsViewModel) {
                     PosButton("Nonaktif (${vm.inactiveCount()})", { vm.setView(ProductView.INACTIVE) }, variant = if (view == ProductView.INACTIVE) ButtonVariant.DARK else ButtonVariant.DEFAULT, size = ButtonSize.SM)
                 }
             }
+            if (!productsState.isLoading && !productsState.isError && productsState.data.orEmpty().isNotEmpty()) CategoryChips(vm, sm)
+            val activeCategory = vm.chipCategories().firstOrNull { it.id == vm.activeCategoryId() }
             when {
                 productsState.isLoading -> LoadingState("Memuat produk...")
                 productsState.isError -> ErrorState(description = productsState.error.orEmpty(), onRetry = vm.products::refresh)
+                products.isEmpty() && activeCategory != null -> {
+                    if (view == ProductView.ACTIVE) EmptyState("Belum ada menu di kategori ${activeCategory.name}", "Tambahkan menu, atau pilih kategori lain.")
+                    else EmptyState("Tidak ada menu nonaktif di kategori ${activeCategory.name}", "Menu yang dinonaktifkan muncul di sini.")
+                    PosButton("Lihat semua kategori", { vm.setCategoryFilter(null) }, size = ButtonSize.SM, height = 44.dp)
+                }
                 products.isEmpty() -> if (view == ProductView.ACTIVE) EmptyState("Belum ada produk", "Tambahkan produk pertama.") else EmptyState("Tidak ada produk nonaktif", "Produk yang dihapus atau dinonaktifkan muncul di sini.")
                 sm -> ProductTable(vm, products, hpp, manual, open)
                 else -> products.forEach { ProductCard(vm, it, hpp, manual, open) }
@@ -117,6 +129,21 @@ fun ProductsScreen(staff: StaffDto, vm: ProductsViewModel) {
         }
     }
     ProductModals(vm)
+}
+
+/** Chip kategori P-013: "Semua N" + satu chip per kategori; ponsel satu baris geser, tablet/web melipat. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CategoryChips(vm: ProductsViewModel, sm: Boolean) {
+    val active = vm.activeCategoryId()
+    val chips: @Composable () -> Unit = {
+        PosButton("Semua ${vm.viewCount()}", { vm.setCategoryFilter(null) }, variant = if (active == null) ButtonVariant.DARK else ButtonVariant.DEFAULT, size = ButtonSize.SM, height = 44.dp)
+        vm.shownChips().forEach { category ->
+            PosButton("${category.name} ${vm.countIn(category.id)}", { vm.setCategoryFilter(category.id) }, variant = if (active == category.id) ButtonVariant.DARK else ButtonVariant.DEFAULT, size = ButtonSize.SM, height = 44.dp)
+        }
+    }
+    if (sm) FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { chips() }
+    else Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { chips() }
 }
 
 private fun hppText(product: ProductDto, manual: Boolean) = product.hpp?.let(::formatIDR) ?: if (manual) "Belum diisi" else "-"
@@ -265,9 +292,9 @@ private fun ProductModals(vm: ProductsViewModel) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Field("Nama kategori") { TextInput(state.categoryName, vm::setCategoryName, "Contoh: Coffee") }
-            Field("Urutan tampil", hint = "Angka kecil tampil lebih dulu") { NumberInput(state.categorySortOrder, vm::setCategorySortOrder) }
         }
     }
+    if (state.manageOpen) ManageCategoriesModal(vm)
     if (state.newOpen) PosModal(vm::closeNew, "Produk baru", maxWidth = 384.dp, footer = { ModalActions(vm::closeNew, vm::createProduct, "Buat produk", vm.canCreate()) }) {
         ProductFields(state.productForm, vm::setProductForm, categories, manual, state.imageUploading, vm::uploadImage)
     }
@@ -325,5 +352,72 @@ private fun ProductModals(vm: ProductsViewModel) {
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun ManageCategoriesModal(vm: ProductsViewModel) {
+    val state by vm.state.collectAsState()
+    val categoriesState by vm.categories.state.collectAsState()
+    val rows = vm.orderedCategories()
+    PosModal(
+        { vm.openManage(false) }, "Kelola kategori", "Urutan di sini dipakai di kasir dan di filter produk. Kategori berlaku untuk outlet ini saja.", maxWidth = 520.dp,
+        footer = { PosButton("Selesai", { vm.openManage(false) }, Modifier.weight(1f), variant = ButtonVariant.DARK, height = 44.dp) },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PosButton("+ Kategori baru", { vm.openCategory(true) }, size = ButtonSize.SM, height = 44.dp)
+            state.orderFailed?.let {
+                T("Urutan belum tersimpan. Periksa internet, lalu coba lagi.", 12, Lv.out)
+                PosButton("Coba lagi", vm::retryOrder, size = ButtonSize.SM, height = 44.dp)
+            }
+            when {
+                categoriesState.isLoading -> LoadingState("Memuat kategori...")
+                categoriesState.isError -> ErrorState(description = "Kategori tidak bisa dimuat. Periksa internet Anda.", onRetry = vm.categories::refresh)
+                rows.isEmpty() -> EmptyState("Belum ada kategori", "Buat kategori dulu, baru menu bisa ditambahkan.")
+            }
+            rows.forEachIndexed { index, category ->
+                PosCard(Modifier.fillMaxWidth(), padding = 10.dp) {
+                    if (state.renameId == category.id) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextInput(state.renameValue, vm::setRenameValue, "Nama kategori")
+                            if (state.renameError.isNotEmpty()) T(state.renameError, 12, Lv.out)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                PosButton(if (state.renameSaving) "Menyimpan..." else "Simpan", vm::saveRename, variant = ButtonVariant.DARK, size = ButtonSize.SM, enabled = !state.renameSaving, height = 44.dp)
+                                PosButton("Batal", vm::cancelRename, size = ButtonSize.SM, height = 44.dp)
+                            }
+                        }
+                    } else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            T("${index + 1}", 11, Lv.muted)
+                            T(category.name, 14, weight = FontWeight.SemiBold)
+                            T(if (category.productCount > 0) "${category.productCount} menu" else "Kosong", 12, Lv.muted)
+                            if (state.orderSaving) T("Menyimpan...", 11, Lv.muted)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            PosButton("↑", { vm.moveCategory(index, -1) }, Modifier.width(44.dp).semantics { contentDescription = if (index == 0) "Sudah paling atas" else "Naikkan ${category.name}" }, size = ButtonSize.SM, enabled = !state.orderSaving && index > 0, height = 44.dp)
+                            PosButton("↓", { vm.moveCategory(index, 1) }, Modifier.width(44.dp).semantics { contentDescription = if (index == rows.lastIndex) "Sudah paling bawah" else "Turunkan ${category.name}" }, size = ButtonSize.SM, enabled = !state.orderSaving && index < rows.lastIndex, height = 44.dp)
+                            PosButton("Ganti nama", { vm.startRename(category) }, size = ButtonSize.SM, height = 44.dp)
+                            PosButton("Hapus", { vm.askDeleteCategory(category) }, Modifier.padding(start = 8.dp), size = ButtonSize.SM, textColor = Lv.out, height = 44.dp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    state.deleteCategory?.let { category ->
+        PosModal(
+            vm::dismissDeleteCategory, "Hapus kategori ${category.name}?", "Kategori ini tidak berisi menu. Setelah dihapus, kategori hilang dari daftar. Anda bisa membuatnya lagi kapan saja.", maxWidth = 384.dp,
+            footer = { ModalActions(vm::dismissDeleteCategory, vm::confirmDeleteCategory, if (state.deleteSaving) "Menghapus..." else "Ya, hapus", !state.deleteSaving, danger = true) },
+        ) { if (state.deleteError.isNotEmpty()) T(state.deleteError, 12, Lv.out) }
+    }
+    state.blocked?.let { blocked ->
+        PosModal(
+            vm::dismissBlocked, "Kategori ${blocked.category.name} belum bisa dihapus", maxWidth = 384.dp,
+            footer = {
+                PosButton("Mengerti", vm::dismissBlocked, Modifier.weight(1f), height = 44.dp)
+                PosButton("Lihat menunya", { vm.showCategoryProducts(blocked) }, Modifier.weight(1f), variant = ButtonVariant.DARK, height = 44.dp)
+            },
+        ) { T(blocked.text, 13) }
     }
 }

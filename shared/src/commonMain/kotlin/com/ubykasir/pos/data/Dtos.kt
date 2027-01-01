@@ -120,7 +120,7 @@ data class Entitlements(
 )
 
 @Serializable
-data class CategoryRef(val id: String = "", val name: String = "")
+data class CategoryRef(val id: String = "", val name: String = "", val sortOrder: Int = 0, val productCount: Int = 0)
 
 @Serializable
 data class ModifierDto(

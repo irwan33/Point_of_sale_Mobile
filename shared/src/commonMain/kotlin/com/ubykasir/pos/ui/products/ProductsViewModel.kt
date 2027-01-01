@@ -3,9 +3,10 @@ package com.ubykasir.pos.ui.products
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ubykasir.pos.core.money.jsNumber
-import com.ubykasir.pos.core.money.jsNumberOrZero
 import com.ubykasir.pos.core.money.jsNumberString
 import com.ubykasir.pos.core.money.jsonNumber
+import com.ubykasir.pos.data.ApiException
+import com.ubykasir.pos.data.CategoryRef
 import com.ubykasir.pos.data.PosApi
 import com.ubykasir.pos.data.ProductDto
 import com.ubykasir.pos.data.apiErrorMessage
@@ -22,6 +23,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlin.math.floor
@@ -42,6 +46,19 @@ data class ProductForm(
 /** Filter daftar Produk: aktif (bawaan) atau nonaktif (dihapus/dinonaktifkan). */
 enum class ProductView { ACTIVE, INACTIVE }
 
+const val MAX_CATEGORY_NAME = 40
+
+/** Kategori yang belum bisa dihapus; `active`/`inactive` null bila rinciannya belum diketahui. */
+data class BlockedCategory(val category: CategoryRef, val total: Int, val active: Int? = null, val inactive: Int? = null) {
+    val text: String
+        get() = when {
+            active == null || inactive == null -> "Masih ada $total menu di kategori ini."
+            inactive == 0 -> "Masih ada $total menu di kategori ini, semuanya aktif."
+            active == 0 -> "Masih ada $inactive menu nonaktif di kategori ini. Menu nonaktif tetap dihitung; hapus permanen atau pindahkan dulu lewat filter Nonaktif."
+            else -> "Masih ada $total menu di kategori ini: $active aktif dan $inactive nonaktif. Pindahkan menunya ke kategori lain, atau hapus menunya, lalu coba lagi."
+        }
+}
+
 data class RecipeRow(val ingredientId: String, val quantity: String)
 
 data class ProductsState(
@@ -49,7 +66,23 @@ data class ProductsState(
     val newOpen: Boolean = false,
     val categoryOpen: Boolean = false,
     val categoryName: String = "",
-    val categorySortOrder: String = "0",
+    /** Kelola kategori (P-013). */
+    val manageOpen: Boolean = false,
+    /** Urutan lokal setelah naik/turun; null = ikut server. */
+    val order: List<String>? = null,
+    val orderSaving: Boolean = false,
+    /** Urutan yang gagal disimpan, untuk "Coba lagi". */
+    val orderFailed: List<String>? = null,
+    val renameId: String? = null,
+    val renameValue: String = "",
+    val renameError: String = "",
+    val renameSaving: Boolean = false,
+    val deleteCategory: CategoryRef? = null,
+    val deleteError: String = "",
+    val deleteSaving: Boolean = false,
+    val blocked: BlockedCategory? = null,
+    /** Filter kategori di daftar produk; null = Semua. */
+    val categoryFilter: String? = null,
     val productForm: ProductForm = ProductForm(),
     val editProduct: ProductDto? = null,
     val editForm: ProductForm = ProductForm(),
@@ -88,7 +121,20 @@ class ProductsViewModel(
     /** Paket tanpa Inventori (BASIC): HPP manual per produk, tanpa resep. */
     fun manualHpp() = entitlements.value.data != null && !hasFeature("inv")
     fun channels() = PRODUCT_CHANNELS.filter { channel -> CHANNEL_FEATURES[channel]?.let(::hasFeature) ?: true }
-    fun visibleProducts() = products.value.data.orEmpty().filter { it.isActive == (_state.value.view == ProductView.ACTIVE) }
+    private fun inView() = products.value.data.orEmpty().filter { it.isActive == (_state.value.view == ProductView.ACTIVE) }
+    fun visibleProducts(): List<ProductDto> {
+        val id = activeCategoryId()
+        return inView().filter { id == null || it.category.id == id }
+    }
+
+    // Filter kategori (P-013): chip menurut urutan Kelola kategori; bila daftar kategori belum ada, urutan kemunculan di daftar menu.
+    fun chipCategories(): List<CategoryRef> = categories.value.data.orEmpty().ifEmpty { products.value.data.orEmpty().map { it.category }.distinctBy { it.id } }
+    fun activeCategoryId(): String? = _state.value.categoryFilter?.takeIf { id -> chipCategories().any { it.id == id } }
+    fun countIn(categoryId: String) = inView().count { it.category.id == categoryId }
+    /** Chip kosong disembunyikan kecuali yang sedang terpilih. */
+    fun shownChips() = chipCategories().filter { countIn(it.id) > 0 || it.id == activeCategoryId() }
+    fun viewCount() = inView().size
+    fun setCategoryFilter(id: String?) = _state.update { it.copy(categoryFilter = id) }
     fun activeCount() = products.value.data.orEmpty().count { it.isActive }
     fun inactiveCount() = products.value.data.orEmpty().count { !it.isActive }
     fun setView(view: ProductView) = _state.update { it.copy(view = view) }
@@ -130,7 +176,6 @@ class ProductsViewModel(
     // Kategori.
     fun openCategory(open: Boolean) = _state.update { it.copy(categoryOpen = open) }
     fun setCategoryName(value: String) = _state.update { it.copy(categoryName = value) }
-    fun setCategorySortOrder(value: String) = _state.update { it.copy(categorySortOrder = value) }
     fun canCreateCategory() = !_state.value.saving && _state.value.categoryName.trim().isNotEmpty()
     fun createCategory() {
         if (!canCreateCategory()) return
@@ -138,12 +183,131 @@ class ProductsViewModel(
         mutate {
             val category = api.createCategory(buildJsonObject {
                 put("name", state.categoryName)
-                put("sortOrder", jsNumberOrZero(state.categorySortOrder))
             })
             toasts.show("Kategori ${category.name} ditambahkan.", ToastTone.SUCCESS)
-            _state.update { it.copy(productForm = it.productForm.copy(categoryId = category.id), categoryOpen = false, categoryName = "", categorySortOrder = "0") }
+            _state.update { it.copy(productForm = it.productForm.copy(categoryId = category.id), categoryOpen = false, categoryName = "") }
             invalidations.invalidate("categories")
         }
+    }
+
+
+    // Kelola kategori (P-013): tiap ketukan langsung tersimpan.
+    fun canManageCategories(staff: com.ubykasir.pos.data.StaffDto) = "manage_products" in staff.permissions
+    fun openManage(open: Boolean) = _state.update {
+        if (open) it.copy(manageOpen = true) else it.copy(manageOpen = false, order = null, orderFailed = null, renameId = null, renameError = "")
+    }
+
+    /** Urutan tampil: urutan lokal bila ada (kategori baru di belakang, yang hilang dibuang), selain itu urutan server. */
+    fun orderedCategories(): List<CategoryRef> {
+        val server = categories.value.data.orEmpty()
+        val local = _state.value.order ?: return server
+        val byId = server.associateBy { it.id }
+        val known = local.mapNotNull(byId::get)
+        return known + server.filter { it.id !in local }
+    }
+
+    fun moveCategory(index: Int, delta: Int) {
+        val state = _state.value
+        if (state.orderSaving) return
+        val ids = orderedCategories().map { it.id }.toMutableList()
+        val target = index + delta
+        if (index !in ids.indices || target !in ids.indices) return
+        ids[index] = ids[target].also { ids[target] = ids[index] }
+        saveOrder(ids)
+    }
+
+    fun retryOrder() = _state.value.orderFailed?.let(::saveOrder)
+
+    private fun saveOrder(ids: List<String>) {
+        _state.update { it.copy(order = ids, orderSaving = true, orderFailed = null) }
+        viewModelScope.launch {
+            try {
+                api.reorderCategories(ids)
+                toasts.show("Urutan disimpan.", ToastTone.SUCCESS)
+                invalidations.invalidate("categories")
+            } catch (error: Exception) {
+                _state.update { it.copy(order = null, orderFailed = ids) }
+            } finally {
+                _state.update { it.copy(orderSaving = false) }
+            }
+        }
+    }
+
+    fun startRename(category: CategoryRef) = _state.update { it.copy(renameId = category.id, renameValue = category.name, renameError = "") }
+    fun cancelRename() = _state.update { it.copy(renameId = null, renameError = "") }
+    fun setRenameValue(value: String) = _state.update { it.copy(renameValue = value) }
+    fun saveRename() {
+        val state = _state.value
+        val id = state.renameId ?: return
+        if (state.renameSaving) return
+        val name = state.renameValue.trim()
+        val problem = when {
+            name.isEmpty() -> "Nama kategori wajib diisi."
+            name.length > MAX_CATEGORY_NAME -> "Paling banyak 40 huruf."
+            else -> ""
+        }
+        if (problem.isNotEmpty()) { _state.update { it.copy(renameError = problem) }; return }
+        _state.update { it.copy(renameSaving = true, renameError = "") }
+        viewModelScope.launch {
+            try {
+                api.renameCategory(id, name)
+                toasts.show("Nama kategori diganti.", ToastTone.SUCCESS)
+                _state.update { it.copy(renameId = null) }
+                invalidations.invalidate("categories", "products")
+            } catch (error: Exception) {
+                val twin = error is ApiException && error.status == 409
+                _state.update { it.copy(renameError = if (twin) "Sudah ada kategori bernama ini. Pakai nama lain." else "Nama belum tersimpan. Periksa internet, lalu coba lagi.") }
+            } finally {
+                _state.update { it.copy(renameSaving = false) }
+            }
+        }
+    }
+
+    /** Kategori berisi menu tidak pernah dikirim ke server: dialog rincian saja. */
+    fun askDeleteCategory(category: CategoryRef) {
+        if (category.productCount > 0) {
+            val own = products.value.data?.filter { it.category.id == category.id }
+            val active = own?.count { it.isActive }
+            _state.update { it.copy(blocked = BlockedCategory(category, category.productCount, active, own?.let { list -> list.size - active!! })) }
+        } else {
+            _state.update { it.copy(deleteCategory = category, deleteError = "") }
+        }
+    }
+    fun dismissDeleteCategory() = _state.update { if (it.deleteSaving) it else it.copy(deleteCategory = null, deleteError = "") }
+    fun dismissBlocked() = _state.update { it.copy(blocked = null) }
+    fun confirmDeleteCategory() {
+        val state = _state.value
+        val category = state.deleteCategory ?: return
+        if (state.deleteSaving) return
+        _state.update { it.copy(deleteSaving = true, deleteError = "") }
+        viewModelScope.launch {
+            try {
+                api.deleteCategory(category.id)
+                toasts.show("Kategori ${category.name} dihapus.", ToastTone.SUCCESS)
+                _state.update { it.copy(deleteCategory = null) }
+                invalidations.invalidate("categories")
+            } catch (error: Exception) {
+                val counts = (error as? ApiException)?.takeIf { it.status == 409 }?.details?.let { runCatching { it.jsonObject }.getOrNull() }
+                if (counts != null) {
+                    fun n(key: String) = counts[key]?.jsonPrimitive?.int
+                    val total = n("total")
+                    _state.update { it.copy(deleteCategory = null, blocked = BlockedCategory(category, total ?: category.productCount, n("active"), n("inactive"))) }
+                    invalidations.invalidate("categories")
+                } else {
+                    _state.update { it.copy(deleteError = "Kategori belum terhapus. Periksa internet, lalu coba lagi.") }
+                }
+            } finally {
+                _state.update { it.copy(deleteSaving = false) }
+            }
+        }
+    }
+
+    /** "Lihat menunya": tutup modal, pilih chip kategori itu; status Nonaktif bila semuanya nonaktif. */
+    fun showCategoryProducts(blocked: BlockedCategory) = _state.update {
+        it.copy(
+            blocked = null, manageOpen = false, order = null, orderFailed = null, categoryFilter = blocked.category.id,
+            view = if (blocked.active == 0 && (blocked.inactive ?: 0) > 0) ProductView.INACTIVE else ProductView.ACTIVE,
+        )
     }
 
     // Produk baru.

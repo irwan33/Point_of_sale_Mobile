@@ -185,7 +185,7 @@ private fun CategoryChips(vm: PosViewModel, textSize: Int, modifier: Modifier = 
     Row(modifier.horizontalScroll(rememberScrollState()).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         vm.categories().forEach { item ->
             val count = if (item == "All") products.size else products.count { it.category.name == item }
-            val active = state.category == item
+            val active = vm.activeCategory() == item
             Row(
                 Modifier.then(if (active) Modifier.liftShadow(CircleShape) else Modifier.softShadow(CircleShape)).clip(CircleShape)
                     .background(if (active) Lv.actionGradient else SolidColor(Lv.surface))
