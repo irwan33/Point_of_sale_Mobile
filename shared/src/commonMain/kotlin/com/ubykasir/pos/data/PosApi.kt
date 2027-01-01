@@ -208,6 +208,8 @@ class PosApi(private val client: ApiClient) {
         )
     suspend fun kitchenOrders(): List<OrderSummaryDto> = client.get("/orders?limit=100")
     suspend fun order(orderNo: String): OrderDto = client.get(orderPath(orderNo))
+    /** Berkas gambar toko (logo) apa adanya, untuk dicetak di struk. */
+    suspend fun mediaBytes(url: String): ByteArray = client.bytes(ApiConfig.imageUrl(url))
     suspend fun receipt(orderNo: String): ReceiptResponse = client.get("${orderPath(orderNo)}/receipt")
     suspend fun updateStatus(orderNo: String, status: String): OrderDto =
         client.send(HttpMethod.Patch, "${orderPath(orderNo)}/status", StatusBody(status, ""))

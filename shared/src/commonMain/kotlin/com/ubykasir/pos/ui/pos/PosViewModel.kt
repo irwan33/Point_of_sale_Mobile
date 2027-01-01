@@ -14,6 +14,7 @@ import com.ubykasir.pos.core.money.discountText
 import com.ubykasir.pos.core.money.lineUnitPrice
 import com.ubykasir.pos.core.money.parseShippingInput
 import com.ubykasir.pos.data.ApiException
+import com.ubykasir.pos.print.receiptLogo
 import com.ubykasir.pos.data.inCategoryName
 import com.ubykasir.pos.data.CreateOrderBody
 import kotlin.time.Instant
@@ -277,8 +278,9 @@ class PosViewModel(
         it.isActive && it.publishedChannels["POS"] == true && it.stockStatus != "SETUP" && !it.modifiersIncomplete
     }
 
-    /** Kategori utama dulu (urutan API), lalu kategori tambahan yang belum ada. */
-    fun categories(): List<String> = listOf("All") + (posProducts().map { it.category.name } + posProducts().flatMap { p -> p.extraCategories.map { it.name } }).distinct()
+    /** Chip menurut urutan Kelola kategori (sortOrder, utama maupun tambahan); sama rata: urutan kemunculan. */
+    fun categories(): List<String> = listOf("All") +
+        posProducts().flatMap { listOf(it.category) + it.extraCategories }.distinctBy { it.name }.sortedBy { it.sortOrder }.map { it.name }
 
     /** Chip terpilih yang hilang (kategori diganti nama atau dihapus) kembali ke All, bukan daftar kosong. */
     fun activeCategory(): String = _state.value.category.takeIf { it in categories() } ?: "All"
@@ -506,7 +508,7 @@ class PosViewModel(
         val jobs = mutableListOf<Pair<PrinterDevice, ByteArray>>()
         setup.selected?.let { device ->
             try {
-                jobs += device to escPos(receiptLines(receipt()))
+                jobs += device to receipt().let { escPos(receiptLines(it), receiptLogo(it, api::mediaBytes)) }
             } catch (error: Exception) {
                 toasts.show("Struk belum tercetak: ${apiErrorMessage(error)}", ToastTone.ERROR)
             }

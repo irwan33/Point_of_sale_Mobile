@@ -2166,7 +2166,13 @@ class ViewModelTest {
         val vm = PosViewModel(null, api, toasts, invalidations, now)
         backgroundScope.launch { vm.products.state.collect {} }
         runCurrent()
-        assertEquals(listOf("All", "Kopi", "Steak", "Favorite"), vm.categories())
+        assertEquals(listOf("All", "Kopi", "Favorite", "Steak"), vm.categories()) // sortOrder sama: urutan kemunculan
+        // Urutan mengikuti Kelola kategori: Favorite (paling atas, hanya tambahan) di kiri setelah All.
+        route("GET /products") { """[{"id":"a","name":"Latte","price":1,"isActive":true,"stockStatus":"AVAILABLE","publishedChannels":{"POS":true},"category":{"id":"c1","name":"Kopi","sortOrder":5},"extraCategories":[{"id":"c9","name":"Favorite","sortOrder":-1}]},
+            {"id":"b","name":"Sirloin","price":1,"isActive":true,"stockStatus":"AVAILABLE","publishedChannels":{"POS":true},"category":{"id":"c2","name":"Steak","sortOrder":2}}]""" }
+        vm.products.refresh()
+        runCurrent()
+        assertEquals(listOf("All", "Favorite", "Steak", "Kopi"), vm.categories())
         vm.setCategory("Favorite")
         assertEquals(listOf("Latte"), vm.visibleProducts().map { it.name })
         vm.setCategory("Kopi")

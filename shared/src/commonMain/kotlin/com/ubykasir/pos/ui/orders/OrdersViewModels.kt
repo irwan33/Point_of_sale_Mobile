@@ -117,6 +117,10 @@ class OrderDetailViewModel(
     private val invalidations: Invalidations,
     now: Now = Now.System,
 ) : ViewModel() {
+    /** Struk siap cetak: teks ditambah logo toko bila diaktifkan di Pengaturan struk. */
+    suspend fun receiptBytes(data: com.ubykasir.pos.data.ReceiptResponse): ByteArray =
+        com.ubykasir.pos.print.escPos(com.ubykasir.pos.print.receiptLines(data), com.ubykasir.pos.print.receiptLogo(data, api::mediaBytes))
+
     val order = Query(viewModelScope, now = now::millis, keys = setOf("order:$orderNo"), invalidations = invalidations) { api.order(orderNo) }
     val receipt = Query(viewModelScope, now = now::millis, keys = setOf("receipt:$orderNo"), invalidations = invalidations) { api.receipt(orderNo) }
 

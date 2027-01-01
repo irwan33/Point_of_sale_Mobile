@@ -23,6 +23,8 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -172,11 +174,12 @@ fun ReceiptView(data: ReceiptResponse) {
 fun ReceiptModal(vm: OrderDetailViewModel, onClose: () -> Unit) {
     val receipt by vm.receipt.state.collectAsState()
     val printer = rememberPrintService()
+    val scope = rememberCoroutineScope()
     val printing = printer.state.collectAsState().value.printing
     PosModal(onClose, title = "Struk", maxWidth = 384.dp, footer = {
         PosButton("Tutup", onClose, Modifier.weight(1f), variant = ButtonVariant.GHOST)
         PosButton(
-            if (printing) "Mencetak..." else "Cetak", { receipt.data?.let { printer.print(escPos(receiptLines(it))) } }, Modifier.weight(1f),
+            if (printing) "Mencetak..." else "Cetak", { receipt.data?.let { data -> scope.launch { printer.print(vm.receiptBytes(data)) } } }, Modifier.weight(1f),
             variant = ButtonVariant.DARK, enabled = receipt.data != null && !printing,
         )
     }) {

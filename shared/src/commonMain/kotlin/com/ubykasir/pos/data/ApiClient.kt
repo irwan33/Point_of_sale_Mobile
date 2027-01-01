@@ -5,7 +5,9 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.request.header
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
+import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -56,6 +58,13 @@ internal val ApiJson = Json {
 class ApiClient(engine: HttpClientEngine, private val session: Session) {
     @PublishedApi
     internal val http = HttpClient(engine) { expectSuccess = false }
+
+    /** Unduh berkas publik (gambar toko) tanpa token; status bukan 2xx dianggap gagal. */
+    suspend fun bytes(url: String): ByteArray {
+        val response = http.get(url)
+        if (!response.status.isSuccess()) throw ApiException("MEDIA_ERROR", "Gambar tidak bisa diunduh (${response.status.value}).", response.status.value)
+        return response.readRawBytes()
+    }
 
     suspend fun <T> request(
         method: HttpMethod,

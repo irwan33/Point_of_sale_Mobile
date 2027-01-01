@@ -71,7 +71,6 @@ private class Lines {
 }
 
 /** receipt-view.tsx. */
-// shortcut: logo tidak dicetak (butuh raster GS v 0), tambahkan bila pemilik memintanya.
 fun receiptLines(data: ReceiptResponse, zone: TimeZone = TimeZone.currentSystemDefault()): List<PrintLine> = Lines().apply {
     val order = data.order
     val store = data.store
@@ -175,11 +174,12 @@ fun closingLines(job: ClosingPrint, zone: TimeZone = TimeZone.currentSystemDefau
     row("Total Item", jsNumberString(data.items), bold = true)
 }.all
 
-/** ESC @ (reset), ESC E n (tebal), LF per baris, lalu 3 LF agar struk keluar dari pemotong. */
-fun escPos(lines: List<PrintLine>): ByteArray {
+/** ESC @ (reset), logo raster bila ada, ESC E n (tebal), LF per baris, lalu 3 LF agar struk keluar dari pemotong. */
+fun escPos(lines: List<PrintLine>, logo: ByteArray? = null): ByteArray {
     val out = mutableListOf<Byte>()
     fun bytes(vararg b: Int) = b.forEach { out += it.toByte() }
     bytes(0x1B, 0x40)
+    logo?.let { out += it.toList() } // dari logoEscPos: sudah rata tengah dan kembali rata kiri
     lines.forEach { line ->
         if (line.bold) bytes(0x1B, 0x45, 1)
         out += printable(line.text).encodeToByteArray().toList()
