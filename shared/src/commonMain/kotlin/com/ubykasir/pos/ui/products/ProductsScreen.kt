@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -379,7 +380,8 @@ private fun ProductModals(vm: ProductsViewModel) {
 private fun ManageCategoriesModal(vm: ProductsViewModel) {
     val state by vm.state.collectAsState()
     val categoriesState by vm.categories.state.collectAsState()
-    val rows = vm.orderedCategories()
+    // Daftar dihitung di sini, jadi kedua sumbernya dibaca di sini: tanpa ini tambah/hapus kategori baru tampil setelah modal dibuka ulang.
+    val rows = remember(categoriesState.data, state.order) { vm.orderedCategories() }
     PosModal(
         { vm.openManage(false) }, "Kelola kategori", "Urutan di sini dipakai di kasir dan di filter produk. Kategori berlaku untuk outlet ini saja.", maxWidth = 520.dp,
         footer = { PosButton("Selesai", { vm.openManage(false) }, Modifier.weight(1f), variant = ButtonVariant.DARK, height = 44.dp) },
