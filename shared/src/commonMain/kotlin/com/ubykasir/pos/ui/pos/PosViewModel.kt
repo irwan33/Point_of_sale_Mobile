@@ -14,6 +14,7 @@ import com.ubykasir.pos.core.money.discountText
 import com.ubykasir.pos.core.money.lineUnitPrice
 import com.ubykasir.pos.core.money.parseShippingInput
 import com.ubykasir.pos.data.ApiException
+import com.ubykasir.pos.print.receiptLogo
 import com.ubykasir.pos.data.inCategoryName
 import com.ubykasir.pos.data.CreateOrderBody
 import kotlin.time.Instant
@@ -506,7 +507,7 @@ class PosViewModel(
         val jobs = mutableListOf<Pair<PrinterDevice, ByteArray>>()
         setup.selected?.let { device ->
             try {
-                jobs += device to escPos(receiptLines(receipt()))
+                jobs += device to receipt().let { escPos(receiptLines(it), receiptLogo(it, api::mediaBytes)) }
             } catch (error: Exception) {
                 toasts.show("Struk belum tercetak: ${apiErrorMessage(error)}", ToastTone.ERROR)
             }
