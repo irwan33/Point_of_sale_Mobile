@@ -180,7 +180,7 @@ private fun AddBanner(addTo: String, detail: String?, onCancel: () -> Unit) {
 
 @Composable
 private fun CategoryChips(vm: PosViewModel, textSize: Int, modifier: Modifier = Modifier) {
-    val state by vm.state.collectAsState()
+    vm.state.collectAsState().value // dibaca agar sorotan chip ikut berubah saat kategori dipilih
     vm.products.state.collectAsState().value // berlangganan agar daftar ikut diperbarui saat produk berubah
     val products = vm.posProducts()
     Row(modifier.horizontalScroll(rememberScrollState()).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
