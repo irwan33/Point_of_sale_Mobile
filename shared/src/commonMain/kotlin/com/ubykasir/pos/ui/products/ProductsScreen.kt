@@ -135,6 +135,10 @@ fun ProductsScreen(staff: StaffDto, vm: ProductsViewModel) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CategoryChips(vm: ProductsViewModel, sm: Boolean) {
+    // Dibaca agar chip ikut digambar ulang: parameter (vm, sm) tidak berubah sehingga Compose melewati fungsi ini.
+    vm.state.collectAsState().value
+    vm.categories.state.collectAsState().value
+    vm.products.state.collectAsState().value
     val active = vm.activeCategoryId()
     val chips: @Composable () -> Unit = {
         PosButton("Semua ${vm.viewCount()}", { vm.setCategoryFilter(null) }, variant = if (active == null) ButtonVariant.DARK else ButtonVariant.DEFAULT, size = ButtonSize.SM, height = 44.dp)
