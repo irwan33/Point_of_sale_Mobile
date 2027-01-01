@@ -1,6 +1,7 @@
 package com.ubykasir.pos.ui.pos
 
 import androidx.compose.foundation.background
+import com.ubykasir.pos.data.inCategoryName
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -179,13 +180,13 @@ private fun AddBanner(addTo: String, detail: String?, onCancel: () -> Unit) {
 
 @Composable
 private fun CategoryChips(vm: PosViewModel, textSize: Int, modifier: Modifier = Modifier) {
-    val state by vm.state.collectAsState()
+    vm.state.collectAsState().value // dibaca agar sorotan chip ikut berubah saat kategori dipilih
     vm.products.state.collectAsState().value // berlangganan agar daftar ikut diperbarui saat produk berubah
     val products = vm.posProducts()
     Row(modifier.horizontalScroll(rememberScrollState()).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         vm.categories().forEach { item ->
-            val count = if (item == "All") products.size else products.count { it.category.name == item }
-            val active = state.category == item
+            val count = if (item == "All") products.size else products.count { it.inCategoryName(item) }
+            val active = vm.activeCategory() == item
             Row(
                 Modifier.then(if (active) Modifier.liftShadow(CircleShape) else Modifier.softShadow(CircleShape)).clip(CircleShape)
                     .background(if (active) Lv.actionGradient else SolidColor(Lv.surface))

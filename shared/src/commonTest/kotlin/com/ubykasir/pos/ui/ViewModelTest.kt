@@ -433,7 +433,7 @@ class ViewModelTest {
         vm.setCategoryName("Tea")
         vm.createCategory()
         runCurrent()
-        assertEquals("""{"name":"Tea","sortOrder":0.0}""", body())
+        assertEquals("""{"name":"Tea"}""", body())
         assertEquals("c2", vm.state.value.productForm.categoryId)
 
         vm.setProductForm(vm.state.value.productForm.copy(name = "Latte", price = "0"))
@@ -1979,9 +1979,218 @@ class ViewModelTest {
         vm.saveEdit()
         runCurrent()
         val body = requests.last { it.method == HttpMethod.Patch }.json()
-        assertEquals(setOf("name", "description", "categoryId", "price", "imageUrl"), body.keys)
+        assertEquals(setOf("name", "description", "categoryId", "extraCategoryIds", "price", "imageUrl"), body.keys)
         assertEquals("Nasi Ayam", body["name"]!!.jsonPrimitive.content)
         assertEquals(Toast("Produk disimpan.", ToastTone.SUCCESS), shown.last())
+    }
+
+    private val catsJson = """[{"id":"c1","name":"Kopi","sortOrder":0,"productCount":1},{"id":"c2","name":"Steak","sortOrder":1,"productCount":3},{"id":"c3","name":"Minuman","sortOrder":2,"productCount":0}]"""
+    private val catProducts = """[{"id":"a","name":"Latte","price":1,"isActive":true,"category":{"id":"c1","name":"Kopi"}},
+        {"id":"b","name":"Sirloin","price":1,"isActive":true,"category":{"id":"c2","name":"Steak"}},
+        {"id":"c","name":"Tenderloin","price":1,"isActive":true,"category":{"id":"c2","name":"Steak"}},
+        {"id":"d","name":"Steak Lama","price":1,"isActive":false,"category":{"id":"c2","name":"Steak"}}]"""
+
+    private fun TestScope.categoryVm(now: Now): ProductsViewModel {
+        route("GET /categories") { catsJson }
+        route("GET /products") { catProducts }
+        route("GET /entitlements") { """{"features":{"inv":false,"hpp":false}}""" }
+        val vm = ProductsViewModel(api, toasts, invalidations, now)
+        backgroundScope.launch { vm.products.state.collect {} }
+        backgroundScope.launch { vm.categories.state.collect {} }
+        runCurrent()
+        return vm
+    }
+
+    @Test
+    fun categoryManageMoveSendsWholeListInOneCallAndRollsBackOnFailure() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        val vm = categoryVm(now)
+        route("PUT /categories/order") { """{"ids":["c1","c3","c2"]}""" }
+        vm.moveCategory(2, -1)
+        runCurrent()
+        val puts = requests.filter { it.method == HttpMethod.Put }
+        assertEquals(1, puts.size)
+        assertEquals(listOf("c1", "c3", "c2"), puts.single().json()["ids"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(listOf("Kopi", "Minuman", "Steak"), vm.orderedCategories().map { it.name })
+        assertEquals(Toast("Urutan disimpan.", ToastTone.SUCCESS), shown.last())
+
+        route("PUT /categories/order", HttpStatusCode.InternalServerError) { """{"success":false,"error":{"code":"INTERNAL_ERROR","message":"x"}}""" }
+        vm.moveCategory(0, 1)
+        runCurrent()
+        assertEquals(listOf("c3", "c1", "c2"), vm.state.value.orderFailed)
+        assertEquals(listOf("Kopi", "Steak", "Minuman"), vm.orderedCategories().map { it.name })
+        assertFalse(vm.state.value.orderSaving)
+        route("PUT /categories/order") { """{"ids":[]}""" }
+        vm.retryOrder()
+        runCurrent()
+        assertNull(vm.state.value.orderFailed)
+        assertEquals(listOf("Minuman", "Kopi", "Steak"), vm.orderedCategories().map { it.name })
+    }
+
+    @Test
+    fun categoryRenameValidatesAndSendsTrimmedName() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        val vm = categoryVm(now)
+        val kopi = vm.orderedCategories()[0]
+        vm.startRename(kopi)
+        vm.setRenameValue("   ")
+        vm.saveRename()
+        assertEquals("Nama kategori wajib diisi.", vm.state.value.renameError)
+        vm.setRenameValue("x".repeat(41))
+        vm.saveRename()
+        assertEquals("Paling banyak 40 huruf.", vm.state.value.renameError)
+        assertTrue(requests.none { it.method == HttpMethod.Patch })
+        route("PATCH /categories/c1", HttpStatusCode.Conflict) { """{"success":false,"error":{"code":"CONFLICT","message":"kembar"}}""" }
+        vm.setRenameValue("Steak")
+        vm.saveRename()
+        runCurrent()
+        assertEquals("Sudah ada kategori bernama ini. Pakai nama lain.", vm.state.value.renameError)
+        assertEquals("Steak", vm.state.value.renameValue)
+        route("PATCH /categories/c1") { """{"id":"c1","name":"Espresso"}""" }
+        vm.setRenameValue("  Espresso  ")
+        vm.saveRename()
+        runCurrent()
+        assertEquals("Espresso", requests.last { it.method == HttpMethod.Patch }.json()["name"]!!.jsonPrimitive.content)
+        assertNull(vm.state.value.renameId)
+        assertEquals(Toast("Nama kategori diganti.", ToastTone.SUCCESS), shown.last())
+    }
+
+    @Test
+    fun categoryDeleteEmptyConfirmsAndBlockedNeverCallsServer() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        val vm = categoryVm(now)
+        val cats = vm.orderedCategories().associateBy { it.name }
+        vm.askDeleteCategory(cats.getValue("Steak"))
+        assertEquals("Masih ada 3 menu di kategori ini: 2 aktif dan 1 nonaktif. Pindahkan menunya ke kategori lain, atau hapus menunya, lalu coba lagi.", vm.state.value.blocked!!.text)
+        assertNull(vm.state.value.deleteCategory)
+        assertTrue(requests.none { it.method == HttpMethod.Delete })
+        vm.showCategoryProducts(vm.state.value.blocked!!)
+        assertEquals("c2", vm.state.value.categoryFilter)
+        assertEquals(ProductView.ACTIVE, vm.state.value.view)
+        assertFalse(vm.state.value.manageOpen)
+
+        vm.askDeleteCategory(cats.getValue("Minuman"))
+        assertEquals("Minuman", vm.state.value.deleteCategory!!.name)
+        vm.dismissDeleteCategory()
+        assertTrue(requests.none { it.method == HttpMethod.Delete })
+        vm.askDeleteCategory(cats.getValue("Minuman"))
+        route("DELETE /categories/c3") { """{"id":"c3"}""" }
+        vm.confirmDeleteCategory()
+        runCurrent()
+        assertEquals(1, requests.count { it.method == HttpMethod.Delete })
+        assertEquals(Toast("Kategori Minuman dihapus.", ToastTone.SUCCESS), shown.last())
+        assertNull(vm.state.value.deleteCategory)
+    }
+
+    @Test
+    fun categoryDeleteServerConflictShowsFreshCounts() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        val vm = categoryVm(now)
+        route("DELETE /categories/c3", HttpStatusCode.Conflict) { """{"success":false,"error":{"code":"CONFLICT","message":"berisi","details":{"total":2,"active":0,"inactive":2}}}""" }
+        vm.askDeleteCategory(vm.orderedCategories().first { it.id == "c3" })
+        vm.confirmDeleteCategory()
+        runCurrent()
+        val blocked = vm.state.value.blocked!!
+        assertEquals("Masih ada 2 menu nonaktif di kategori ini. Menu nonaktif tetap dihitung; hapus permanen atau pindahkan dulu lewat filter Nonaktif.", blocked.text)
+        assertNull(vm.state.value.deleteCategory)
+        vm.showCategoryProducts(blocked)
+        assertEquals(ProductView.INACTIVE, vm.state.value.view)
+    }
+
+    @Test
+    fun productsFilterByCategoryKeepsStatusAndHidesEmptyChips() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        val vm = categoryVm(now)
+        assertEquals(listOf("Kopi", "Steak"), vm.shownChips().map { it.name })
+        assertEquals(3, vm.viewCount())
+        vm.setCategoryFilter("c2")
+        assertEquals(listOf("Sirloin", "Tenderloin"), vm.visibleProducts().map { it.name })
+        assertEquals(3, vm.activeCount())
+        vm.setView(ProductView.INACTIVE)
+        assertEquals("c2", vm.activeCategoryId())
+        assertEquals(listOf("Steak Lama"), vm.visibleProducts().map { it.name })
+        assertEquals(listOf("Steak"), vm.shownChips().map { it.name })
+        vm.setView(ProductView.ACTIVE)
+        vm.setCategoryFilter("c1")
+        vm.setView(ProductView.INACTIVE)
+        assertEquals(listOf("Kopi", "Steak"), vm.shownChips().map { it.name }.sorted())
+        assertTrue(vm.visibleProducts().isEmpty())
+        vm.setCategoryFilter("hilang")
+        assertNull(vm.activeCategoryId())
+        assertEquals(1, vm.visibleProducts().size)
+    }
+
+    @Test
+    fun productExtraCategoryShowsInBothFiltersAndIsSentOnSave() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /categories") { """[{"id":"c1","name":"Coffee","sortOrder":0,"productCount":2},{"id":"c2","name":"Favorite","sortOrder":1,"productCount":1}]""" }
+        route("GET /products") { """[{"id":"p1","name":"Cappuccino","price":20000,"isActive":true,"category":{"id":"c1","name":"Coffee"},"extraCategories":[{"id":"c2","name":"Favorite"}]},
+            {"id":"p2","name":"Latte","price":22000,"isActive":true,"category":{"id":"c1","name":"Coffee"}}]""" }
+        route("GET /entitlements") { """{"features":{"inv":false,"hpp":false}}""" }
+        route("PATCH /products/p1") { """{"id":"p1"}""" }
+        val vm = ProductsViewModel(api, toasts, invalidations, now)
+        backgroundScope.launch { vm.products.state.collect {} }
+        backgroundScope.launch { vm.categories.state.collect {} }
+        runCurrent()
+        assertEquals(1, vm.countIn("c2"))
+        assertEquals(2, vm.countIn("c1"))
+        vm.setCategoryFilter("c2")
+        assertEquals(listOf("Cappuccino"), vm.visibleProducts().map { it.name })
+        vm.setCategoryFilter("c1")
+        assertEquals(listOf("Cappuccino", "Latte"), vm.visibleProducts().map { it.name })
+
+        val cappuccino = vm.products.state.value.data!!.first { it.id == "p1" }
+        vm.openEdit(cappuccino)
+        assertEquals(listOf("c2"), vm.state.value.editForm.extraCategoryIds)
+        vm.setEditForm(vm.state.value.editForm.copy(extraCategoryIds = emptyList()))
+        vm.saveEdit()
+        runCurrent()
+        val body = requests.last { it.method == HttpMethod.Patch }.json()
+        assertEquals("c1", body["categoryId"]!!.jsonPrimitive.content)
+        assertEquals(0, body["extraCategoryIds"]!!.jsonArray.size)
+    }
+
+    @Test
+    fun posChipForExtraCategoryListsTheMenuAndKeepsItInPrimary() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /products") { """[{"id":"a","name":"Latte","price":1,"isActive":true,"stockStatus":"AVAILABLE","publishedChannels":{"POS":true},"category":{"id":"c1","name":"Kopi"},"extraCategories":[{"id":"c9","name":"Favorite"}]},
+            {"id":"b","name":"Sirloin","price":1,"isActive":true,"stockStatus":"AVAILABLE","publishedChannels":{"POS":true},"category":{"id":"c2","name":"Steak"}}]""" }
+        route("GET /entitlements") { """{"features":{"qr":false}}""" }
+        val vm = PosViewModel(null, api, toasts, invalidations, now)
+        backgroundScope.launch { vm.products.state.collect {} }
+        runCurrent()
+        assertEquals(listOf("All", "Kopi", "Steak", "Favorite"), vm.categories())
+        vm.setCategory("Favorite")
+        assertEquals(listOf("Latte"), vm.visibleProducts().map { it.name })
+        vm.setCategory("Kopi")
+        assertEquals(listOf("Latte"), vm.visibleProducts().map { it.name })
+    }
+
+    @Test
+    fun posCategoryChipThatDisappearsFallsBackToAll() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        var steakName = "Steak"
+        route("GET /products") { """[{"id":"a","name":"Latte","price":1,"isActive":true,"stockStatus":"AVAILABLE","publishedChannels":{"POS":true},"category":{"id":"c1","name":"Kopi"}},
+            {"id":"b","name":"Sirloin","price":1,"isActive":true,"stockStatus":"AVAILABLE","publishedChannels":{"POS":true},"category":{"id":"c2","name":"$steakName"}}]""" }
+        route("GET /entitlements") { """{"features":{"qr":false}}""" }
+        val vm = PosViewModel(null, api, toasts, invalidations, now)
+        backgroundScope.launch { vm.products.state.collect {} }
+        runCurrent()
+        vm.setCategory("Steak")
+        assertEquals(listOf("Sirloin"), vm.visibleProducts().map { it.name })
+        steakName = "Grill"
+        vm.products.refresh()
+        runCurrent()
+        assertEquals("All", vm.activeCategory())
+        assertEquals(2, vm.visibleProducts().size)
     }
 
     @Test

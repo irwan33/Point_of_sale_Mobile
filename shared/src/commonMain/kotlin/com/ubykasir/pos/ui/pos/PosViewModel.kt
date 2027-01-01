@@ -14,6 +14,7 @@ import com.ubykasir.pos.core.money.discountText
 import com.ubykasir.pos.core.money.lineUnitPrice
 import com.ubykasir.pos.core.money.parseShippingInput
 import com.ubykasir.pos.data.ApiException
+import com.ubykasir.pos.data.inCategoryName
 import com.ubykasir.pos.data.CreateOrderBody
 import kotlin.time.Instant
 import kotlinx.serialization.builtins.ListSerializer
@@ -276,13 +277,18 @@ class PosViewModel(
         it.isActive && it.publishedChannels["POS"] == true && it.stockStatus != "SETUP" && !it.modifiersIncomplete
     }
 
-    fun categories(): List<String> = listOf("All") + posProducts().map { it.category.name }.distinct()
+    /** Kategori utama dulu (urutan API), lalu kategori tambahan yang belum ada. */
+    fun categories(): List<String> = listOf("All") + (posProducts().map { it.category.name } + posProducts().flatMap { p -> p.extraCategories.map { it.name } }).distinct()
+
+    /** Chip terpilih yang hilang (kategori diganti nama atau dihapus) kembali ke All, bukan daftar kosong. */
+    fun activeCategory(): String = _state.value.category.takeIf { it in categories() } ?: "All"
 
     fun visibleProducts(): List<ProductDto> {
         val s = _state.value
         val query = s.search.trim().lowercase()
+        val active = activeCategory()
         return posProducts().filter { product ->
-            (s.category == "All" || product.category.name == s.category) &&
+            (active == "All" || product.inCategoryName(active)) &&
                 (query.isEmpty() || "${product.name} ${product.description}".lowercase().contains(query)) &&
                 !(s.availableOnly && product.stockStatus == "OUT")
         }
