@@ -155,6 +155,8 @@ data class ProductDto(
     val name: String = "",
     val description: String = "",
     val category: CategoryRef = CategoryRef(),
+    /** Kategori tambahan (mis. Favorite); kategori utama tetap `category`. */
+    val extraCategories: List<CategoryRef> = emptyList(),
     val price: Double = 0.0,
     val imageUrl: String = "",
     val isTracked: Boolean = false,
@@ -954,3 +956,8 @@ data class QrisDto(val imageUrl: String? = null)
 
 @Serializable
 data class QrisUploadBody(val dataUrl: String)
+
+/** Menu masuk sebuah kategori bila itu kategori utamanya atau salah satu kategori tambahannya. */
+fun ProductDto.inCategory(id: String) = category.id == id || extraCategories.any { it.id == id }
+
+fun ProductDto.inCategoryName(name: String) = category.name == name || extraCategories.any { it.name == name }

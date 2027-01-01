@@ -262,6 +262,21 @@ private fun ProductFields(form: ProductForm, set: (ProductForm) -> Unit, categor
             { Field("Harga") { NumberInput(form.price, { set(form.copy(price = it)) }) } },
             { Field("Kategori") { SelectField(form.categoryId, { set(form.copy(categoryId = it)) }, categories.map { it.id to it.name }) } },
         )
+        val others = categories.filter { it.id != form.categoryId }
+        if (others.isNotEmpty()) {
+            Field("Masuk juga ke kategori") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    others.forEach { category ->
+                        val on = category.id in form.extraCategoryIds
+                        PosButton(
+                            category.name,
+                            { set(form.copy(extraCategoryIds = if (on) form.extraCategoryIds - category.id else form.extraCategoryIds + category.id)) },
+                            variant = if (on) ButtonVariant.DARK else ButtonVariant.DEFAULT, size = ButtonSize.SM, height = 44.dp,
+                        )
+                    }
+                }
+            }
+        }
         Field("Deskripsi") { TextInput(form.description, { set(form.copy(description = it)) }) }
         Field("Gambar (opsional)", hint = "JPG, PNG, atau WebP; dikecilkan otomatis") {
             val pick = com.ubykasir.pos.ui.components.rememberImagePicker(onImage)

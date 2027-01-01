@@ -1,6 +1,7 @@
 package com.ubykasir.pos.ui.products
 
 import androidx.lifecycle.ViewModel
+import com.ubykasir.pos.data.inCategory
 import androidx.lifecycle.viewModelScope
 import com.ubykasir.pos.core.money.jsNumber
 import com.ubykasir.pos.core.money.jsNumberString
@@ -41,6 +42,7 @@ data class ProductForm(
     val imageUrl: String = "",
     val costPrice: String = "",
     val stockQty: String = "",
+    val extraCategoryIds: List<String> = emptyList(),
 )
 
 /** Filter daftar Produk: aktif (bawaan) atau nonaktif (dihapus/dinonaktifkan). */
@@ -124,13 +126,13 @@ class ProductsViewModel(
     private fun inView() = products.value.data.orEmpty().filter { it.isActive == (_state.value.view == ProductView.ACTIVE) }
     fun visibleProducts(): List<ProductDto> {
         val id = activeCategoryId()
-        return inView().filter { id == null || it.category.id == id }
+        return inView().filter { id == null || it.inCategory(id) }
     }
 
     // Filter kategori (P-013): chip menurut urutan Kelola kategori; bila daftar kategori belum ada, urutan kemunculan di daftar menu.
     fun chipCategories(): List<CategoryRef> = categories.value.data.orEmpty().ifEmpty { products.value.data.orEmpty().map { it.category }.distinctBy { it.id } }
     fun activeCategoryId(): String? = _state.value.categoryFilter?.takeIf { id -> chipCategories().any { it.id == id } }
-    fun countIn(categoryId: String) = inView().count { it.category.id == categoryId }
+    fun countIn(categoryId: String) = inView().count { it.inCategory(categoryId) }
     /** Chip kosong disembunyikan kecuali yang sedang terpilih. */
     fun shownChips() = chipCategories().filter { countIn(it.id) > 0 || it.id == activeCategoryId() }
     fun viewCount() = inView().size
@@ -266,7 +268,7 @@ class ProductsViewModel(
     /** Kategori berisi menu tidak pernah dikirim ke server: dialog rincian saja. */
     fun askDeleteCategory(category: CategoryRef) {
         if (category.productCount > 0) {
-            val own = products.value.data?.filter { it.category.id == category.id }
+            val own = products.value.data?.filter { it.inCategory(category.id) }
             val active = own?.count { it.isActive }
             _state.update { it.copy(blocked = BlockedCategory(category, category.productCount, active, own?.let { list -> list.size - active!! })) }
         } else {
@@ -345,6 +347,7 @@ class ProductsViewModel(
                 put("name", form.name)
                 put("description", form.description)
                 put("categoryId", form.categoryId)
+                putJsonArray("extraCategoryIds") { form.extraCategoryIds.filter { it != form.categoryId }.forEach { add(it) } }
                 put("price", jsonNumber(form.price))
                 put("imageUrl", form.imageUrl)
                 put("isTracked", !manual)
@@ -367,6 +370,7 @@ class ProductsViewModel(
             editForm = ProductForm(
                 product.name, product.description, product.category.id, jsNumberString(product.price), product.imageUrl,
                 product.costPrice?.let(::jsNumberString).orEmpty(), product.stockQty?.toString().orEmpty(),
+                product.extraCategories.map { extra -> extra.id },
             ),
         )
     }
@@ -385,6 +389,7 @@ class ProductsViewModel(
                 put("name", state.editForm.name)
                 put("description", state.editForm.description)
                 put("categoryId", state.editForm.categoryId)
+                putJsonArray("extraCategoryIds") { state.editForm.extraCategoryIds.filter { it != state.editForm.categoryId }.forEach { add(it) } }
                 put("price", jsonNumber(state.editForm.price))
                 put("imageUrl", state.editForm.imageUrl)
                 // Paket Inventory: HPP dari resep dan stok dari bahan, jadi HPP manual dan QTY tidak dikirim.

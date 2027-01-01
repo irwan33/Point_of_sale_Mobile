@@ -1979,7 +1979,7 @@ class ViewModelTest {
         vm.saveEdit()
         runCurrent()
         val body = requests.last { it.method == HttpMethod.Patch }.json()
-        assertEquals(setOf("name", "description", "categoryId", "price", "imageUrl"), body.keys)
+        assertEquals(setOf("name", "description", "categoryId", "extraCategoryIds", "price", "imageUrl"), body.keys)
         assertEquals("Nasi Ayam", body["name"]!!.jsonPrimitive.content)
         assertEquals(Toast("Produk disimpan.", ToastTone.SUCCESS), shown.last())
     }
@@ -2123,6 +2123,54 @@ class ViewModelTest {
         vm.setCategoryFilter("hilang")
         assertNull(vm.activeCategoryId())
         assertEquals(1, vm.visibleProducts().size)
+    }
+
+    @Test
+    fun productExtraCategoryShowsInBothFiltersAndIsSentOnSave() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /categories") { """[{"id":"c1","name":"Coffee","sortOrder":0,"productCount":2},{"id":"c2","name":"Favorite","sortOrder":1,"productCount":1}]""" }
+        route("GET /products") { """[{"id":"p1","name":"Cappuccino","price":20000,"isActive":true,"category":{"id":"c1","name":"Coffee"},"extraCategories":[{"id":"c2","name":"Favorite"}]},
+            {"id":"p2","name":"Latte","price":22000,"isActive":true,"category":{"id":"c1","name":"Coffee"}}]""" }
+        route("GET /entitlements") { """{"features":{"inv":false,"hpp":false}}""" }
+        route("PATCH /products/p1") { """{"id":"p1"}""" }
+        val vm = ProductsViewModel(api, toasts, invalidations, now)
+        backgroundScope.launch { vm.products.state.collect {} }
+        backgroundScope.launch { vm.categories.state.collect {} }
+        runCurrent()
+        assertEquals(1, vm.countIn("c2"))
+        assertEquals(2, vm.countIn("c1"))
+        vm.setCategoryFilter("c2")
+        assertEquals(listOf("Cappuccino"), vm.visibleProducts().map { it.name })
+        vm.setCategoryFilter("c1")
+        assertEquals(listOf("Cappuccino", "Latte"), vm.visibleProducts().map { it.name })
+
+        val cappuccino = vm.products.state.value.data!!.first { it.id == "p1" }
+        vm.openEdit(cappuccino)
+        assertEquals(listOf("c2"), vm.state.value.editForm.extraCategoryIds)
+        vm.setEditForm(vm.state.value.editForm.copy(extraCategoryIds = emptyList()))
+        vm.saveEdit()
+        runCurrent()
+        val body = requests.last { it.method == HttpMethod.Patch }.json()
+        assertEquals("c1", body["categoryId"]!!.jsonPrimitive.content)
+        assertEquals(0, body["extraCategoryIds"]!!.jsonArray.size)
+    }
+
+    @Test
+    fun posChipForExtraCategoryListsTheMenuAndKeepsItInPrimary() = runTest {
+        val now = setup()
+        session.signIn("kopisore", "jwt-1")
+        route("GET /products") { """[{"id":"a","name":"Latte","price":1,"isActive":true,"stockStatus":"AVAILABLE","publishedChannels":{"POS":true},"category":{"id":"c1","name":"Kopi"},"extraCategories":[{"id":"c9","name":"Favorite"}]},
+            {"id":"b","name":"Sirloin","price":1,"isActive":true,"stockStatus":"AVAILABLE","publishedChannels":{"POS":true},"category":{"id":"c2","name":"Steak"}}]""" }
+        route("GET /entitlements") { """{"features":{"qr":false}}""" }
+        val vm = PosViewModel(null, api, toasts, invalidations, now)
+        backgroundScope.launch { vm.products.state.collect {} }
+        runCurrent()
+        assertEquals(listOf("All", "Kopi", "Steak", "Favorite"), vm.categories())
+        vm.setCategory("Favorite")
+        assertEquals(listOf("Latte"), vm.visibleProducts().map { it.name })
+        vm.setCategory("Kopi")
+        assertEquals(listOf("Latte"), vm.visibleProducts().map { it.name })
     }
 
     @Test
