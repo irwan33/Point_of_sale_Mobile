@@ -278,8 +278,9 @@ class PosViewModel(
         it.isActive && it.publishedChannels["POS"] == true && it.stockStatus != "SETUP" && !it.modifiersIncomplete
     }
 
-    /** Kategori utama dulu (urutan API), lalu kategori tambahan yang belum ada. */
-    fun categories(): List<String> = listOf("All") + (posProducts().map { it.category.name } + posProducts().flatMap { p -> p.extraCategories.map { it.name } }).distinct()
+    /** Chip menurut urutan Kelola kategori (sortOrder, utama maupun tambahan); sama rata: urutan kemunculan. */
+    fun categories(): List<String> = listOf("All") +
+        posProducts().flatMap { listOf(it.category) + it.extraCategories }.distinctBy { it.name }.sortedBy { it.sortOrder }.map { it.name }
 
     /** Chip terpilih yang hilang (kategori diganti nama atau dihapus) kembali ke All, bukan daftar kosong. */
     fun activeCategory(): String = _state.value.category.takeIf { it in categories() } ?: "All"
