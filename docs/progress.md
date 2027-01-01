@@ -408,3 +408,11 @@ Gerbang tiap tahap (Android dulu, keputusan pemilik no. 10):
 - Menunggu pemilik: coba cetak di printer, lalu merge dan rilis APK berikutnya.
 - Perbaikan (laporan pemilik): di modal Kelola kategori, kategori yang ditambah/dihapus baru tampil setelah modal dibuka ulang. Penyebab: daftar baris dihitung di badan luar komposabel tanpa membaca state yang diamati, jadi tidak digambar ulang saat daftar kategori dari server berubah (server dan data sudah benar; terbukti lewat log API dan DB). Diperbaiki dengan `remember(categoriesState.data, state.order)`. Bukti emulator tablet: tambah "UjiBaru" dan hapus tampil langsung; tambah "UjiDua" tampil langsung; hapus kembali langsung hilang. Belum dicoba di hp; kodenya sama.
 - Chip Kasir mengikuti urutan Kelola kategori (`sortOrder` dari API, utama dan tambahan; sama rata: urutan kemunculan). Tes `posChipForExtraCategory...` diperluas (Favorite -1, Steak 2, Kopi 5 menjadi All, Favorite, Steak, Kopi). Gate: 140 tes 0 gagal, assembleDebug dan iOS lulus. Butuh API dengan `sortOrder` di data menu; API lama: semua 0, jadi urutan kemunculan seperti sebelumnya. Belum dilihat di layar.
+
+## Rilis 0.1.6 (main abcfaee, 2027-01-01)
+- Isi: kelola kategori (urut, ganti nama, hapus), kategori tambahan per menu (Favorite), logo di struk cetak, chip Kasir/Produk menyorot dan berurutan mengikuti Kelola kategori, daftar modal langsung berubah setelah tambah/hapus.
+- `assembleRelease` 14.596.232 byte, `apksigner verify` valid, sertifikat SHA-256 fc998235…096210eea (sama dengan 0.1.5, memperbarui tanpa uninstall), package com.ubykasir.pos, versionCode 7, tidak debuggable. Tes 140/0.
+- Pemeriksaan isi: dex memuat teks fitur baru ("Masuk juga ke kategori"); patch uji lokal (`http://10.0.2.2:4000`) tidak ada; `X-Forwarded-Host` hanya konstanta Ktor. Berkas: ~/Downloads/ubykasir-0.1.6.apk.
+- API produksi sudah memuat migrasi `product_categories` dan `sortOrder` pada data menu (deploy 2027-01-01 fd847c9 dan ac09502).
+- Belum teruji: cetak logo di printer termal sungguhan; APK rilis ini belum dipasang di perangkat.
+- Menunggu pemilik: pasang dan bagikan APK (tidak saya unggah ke mana pun), uji cetak logo.
